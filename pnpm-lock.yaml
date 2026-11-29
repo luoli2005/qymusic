@@ -10,20 +10,20 @@ importers:
     dependencies:
       electron-squirrel-startup:
         specifier: 1.0.1
-        version: 1.0.1(supports-color@7.2.0)
+        version: 1.0.1
       music-metadata:
         specifier: 13.0.2
-        version: 13.0.2(supports-color@7.2.0)
+        version: 13.0.2
     devDependencies:
       '@electron-forge/cli':
         specifier: 8.0.1
-        version: 8.0.1(@types/react@19.3.3)(supports-color@7.2.0)
+        version: 8.0.1(@types/react@19.3.3)
       '@electron-forge/maker-dmg':
         specifier: 8.0.1
-        version: 8.0.1(supports-color@7.2.0)
+        version: 8.0.1
       '@electron-forge/maker-squirrel':
         specifier: 8.0.1
-        version: 8.0.1(supports-color@7.2.0)
+        version: 8.0.1
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3
@@ -35,7 +35,10 @@ importers:
         version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       electron:
         specifier: 45.5.0
-        version: 45.5.0(supports-color@7.2.0)
+        version: 45.5.0
+      electron-winstaller:
+        specifier: 5.4.0
+        version: 5.4.0
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -878,10 +881,6 @@ packages:
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
-  has-flag@4.0.0:
-    resolution: {integrity: sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==}
-    engines: {node: '>=8'}
-
   ieee754@1.2.1:
     resolution: {integrity: sha512-dcyqhDvX1C46lXZcVqCpK+FtMRQVdIMN6/Df5js2zouUsqG7I6sFxitIC+7KYK29KdXOLHdu9zL4sFnoVQnqaA==}
 
@@ -1358,10 +1357,6 @@ packages:
     resolution: {integrity: sha512-MvjXzkz/BOfyVDkG0oFOtBxHX2u3gKbMHIF/dXblZsgD3BWOFLmHovIpZY7BykJdAjcqRCBi1WYBNdEC9yI7vg==}
     engines: {node: '>= 8.0'}
 
-  supports-color@7.2.0:
-    resolution: {integrity: sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==}
-    engines: {node: '>=8'}
-
   tagged-tag@1.0.0:
     resolution: {integrity: sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng==}
     engines: {node: '>=20'}
@@ -1539,14 +1534,14 @@ snapshots:
 
   '@borewit/text-codec@0.2.3': {}
 
-  '@electron-forge/cli@8.0.1(@types/react@19.3.3)(supports-color@7.2.0)':
+  '@electron-forge/cli@8.0.1(@types/react@19.3.3)':
     dependencies:
-      '@electron-forge/core': 8.0.1(@types/react@19.3.3)(supports-color@7.2.0)
-      '@electron-forge/core-utils': 8.0.1(supports-color@7.2.0)
-      '@electron-forge/shared-types': 8.0.1(supports-color@7.2.0)
-      '@electron/get': 5.1.0(supports-color@7.2.0)
+      '@electron-forge/core': 8.0.1(@types/react@19.3.3)
+      '@electron-forge/core-utils': 8.0.1
+      '@electron-forge/shared-types': 8.0.1
+      '@electron/get': 5.1.0
       commander: 11.1.0
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       listr2: 11.4.1
       semver: 7.8.6
     transitivePeerDependencies:
@@ -1556,29 +1551,29 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@electron-forge/core-utils@8.0.1(supports-color@7.2.0)':
+  '@electron-forge/core-utils@8.0.1':
     dependencies:
-      '@electron-forge/shared-types': 8.0.1(supports-color@7.2.0)
-      '@electron/rebuild': 4.2.1(supports-color@7.2.0)
+      '@electron-forge/shared-types': 8.0.1
+      '@electron/rebuild': 4.2.1
       '@malept/cross-spawn-promise': 2.0.0
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       graceful-fs: 4.2.12
       semver: 7.8.6
     transitivePeerDependencies:
       - supports-color
 
-  '@electron-forge/core@8.0.1(@types/react@19.3.3)(supports-color@7.2.0)':
+  '@electron-forge/core@8.0.1(@types/react@19.3.3)':
     dependencies:
-      '@electron-forge/core-utils': 8.0.1(supports-color@7.2.0)
-      '@electron-forge/maker-base': 8.0.1(supports-color@7.2.0)
-      '@electron-forge/multi-logger': 8.0.1(@types/react@19.3.3)(supports-color@7.2.0)
-      '@electron-forge/plugin-base': 8.0.1(supports-color@7.2.0)
-      '@electron-forge/publisher-base': 8.0.1(supports-color@7.2.0)
-      '@electron-forge/shared-types': 8.0.1(supports-color@7.2.0)
+      '@electron-forge/core-utils': 8.0.1
+      '@electron-forge/maker-base': 8.0.1
+      '@electron-forge/multi-logger': 8.0.1(@types/react@19.3.3)
+      '@electron-forge/plugin-base': 8.0.1
+      '@electron-forge/publisher-base': 8.0.1
+      '@electron-forge/shared-types': 8.0.1
       '@electron-forge/tracer': 8.0.1
-      '@electron/get': 5.1.0(supports-color@7.2.0)
-      '@electron/packager': 20.3.1(supports-color@7.2.0)
-      debug: 4.4.3(supports-color@7.2.0)
+      '@electron/get': 5.1.0
+      '@electron/packager': 20.3.1
+      debug: 4.4.3
       graceful-fs: 4.2.12
       jiti: 2.7.0
       listr2: 11.4.1
@@ -1590,35 +1585,35 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@electron-forge/maker-base@8.0.1(supports-color@7.2.0)':
+  '@electron-forge/maker-base@8.0.1':
     dependencies:
-      '@electron-forge/shared-types': 8.0.1(supports-color@7.2.0)
+      '@electron-forge/shared-types': 8.0.1
       which: 6.0.1
     transitivePeerDependencies:
       - supports-color
 
-  '@electron-forge/maker-dmg@8.0.1(supports-color@7.2.0)':
+  '@electron-forge/maker-dmg@8.0.1':
     dependencies:
-      '@electron-forge/maker-base': 8.0.1(supports-color@7.2.0)
-      '@electron-forge/shared-types': 8.0.1(supports-color@7.2.0)
+      '@electron-forge/maker-base': 8.0.1
+      '@electron-forge/shared-types': 8.0.1
     optionalDependencies:
-      electron-installer-dmg: 5.0.1(supports-color@7.2.0)
+      electron-installer-dmg: 5.0.1
     transitivePeerDependencies:
       - supports-color
 
-  '@electron-forge/maker-squirrel@8.0.1(supports-color@7.2.0)':
+  '@electron-forge/maker-squirrel@8.0.1':
     dependencies:
-      '@electron-forge/core-utils': 8.0.1(supports-color@7.2.0)
-      '@electron-forge/maker-base': 8.0.1(supports-color@7.2.0)
-      '@electron-forge/shared-types': 8.0.1(supports-color@7.2.0)
+      '@electron-forge/core-utils': 8.0.1
+      '@electron-forge/maker-base': 8.0.1
+      '@electron-forge/shared-types': 8.0.1
     optionalDependencies:
-      electron-winstaller: 5.4.0(supports-color@7.2.0)
+      electron-winstaller: 5.4.0
     transitivePeerDependencies:
       - supports-color
 
-  '@electron-forge/multi-logger@8.0.1(@types/react@19.3.3)(supports-color@7.2.0)':
+  '@electron-forge/multi-logger@8.0.1(@types/react@19.3.3)':
     dependencies:
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       ink: 7.1.1(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1
       string-width: 8.3.0
@@ -1630,23 +1625,23 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@electron-forge/plugin-base@8.0.1(supports-color@7.2.0)':
+  '@electron-forge/plugin-base@8.0.1':
     dependencies:
-      '@electron-forge/shared-types': 8.0.1(supports-color@7.2.0)
+      '@electron-forge/shared-types': 8.0.1
     transitivePeerDependencies:
       - supports-color
 
-  '@electron-forge/publisher-base@8.0.1(supports-color@7.2.0)':
+  '@electron-forge/publisher-base@8.0.1':
     dependencies:
-      '@electron-forge/shared-types': 8.0.1(supports-color@7.2.0)
+      '@electron-forge/shared-types': 8.0.1
     transitivePeerDependencies:
       - supports-color
 
-  '@electron-forge/shared-types@8.0.1(supports-color@7.2.0)':
+  '@electron-forge/shared-types@8.0.1':
     dependencies:
       '@electron-forge/tracer': 8.0.1
-      '@electron/packager': 20.3.1(supports-color@7.2.0)
-      '@electron/rebuild': 4.2.1(supports-color@7.2.0)
+      '@electron/packager': 20.3.1
+      '@electron/rebuild': 4.2.1
       listr2: 11.4.1
     transitivePeerDependencies:
       - supports-color
@@ -1662,55 +1657,54 @@ snapshots:
       commander: 5.1.0
       glob: 7.2.3
       minimatch: 3.1.5
-    optional: true
 
   '@electron/asar@4.3.4':
     dependencies:
       glob: 14.0.6
       minimatch: 11.0.9
 
-  '@electron/get@5.1.0(supports-color@7.2.0)':
+  '@electron/get@5.1.0':
     dependencies:
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       env-paths: 3.0.0
       graceful-fs: 4.2.12
       progress: 2.0.3
       semver: 7.8.6
-      sumchecker: 3.0.1(supports-color@7.2.0)
+      sumchecker: 3.0.1
     optionalDependencies:
       undici: 7.30.2
     transitivePeerDependencies:
       - supports-color
 
-  '@electron/notarize@3.1.2(supports-color@7.2.0)':
+  '@electron/notarize@3.1.2':
     dependencies:
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       promise-retry: 2.0.1
     transitivePeerDependencies:
       - supports-color
 
-  '@electron/osx-sign@2.7.2(supports-color@7.2.0)':
+  '@electron/osx-sign@2.7.2':
     dependencies:
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       isbinaryfile: 4.0.10
       plist: 3.1.0
       semver: 7.8.6
     transitivePeerDependencies:
       - supports-color
 
-  '@electron/packager@20.3.1(supports-color@7.2.0)':
+  '@electron/packager@20.3.1':
     dependencies:
       '@electron-internal/extract-zip': 1.0.10
       '@electron/asar': 4.3.4
-      '@electron/get': 5.1.0(supports-color@7.2.0)
-      '@electron/notarize': 3.1.2(supports-color@7.2.0)
-      '@electron/osx-sign': 2.7.2(supports-color@7.2.0)
-      '@electron/universal': 3.0.6(supports-color@7.2.0)
-      '@electron/windows-sign': 2.1.0(supports-color@7.2.0)
+      '@electron/get': 5.1.0
+      '@electron/notarize': 3.1.2
+      '@electron/osx-sign': 2.7.2
+      '@electron/universal': 3.0.6
+      '@electron/windows-sign': 2.1.0
       '@malept/cross-spawn-promise': 2.0.0
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       filenamify: 6.0.0
-      galactus: 2.0.2(supports-color@7.2.0)
+      galactus: 2.0.2
       graceful-fs: 4.2.12
       junk: 4.0.1
       plist: 3.1.0
@@ -1720,29 +1714,29 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@electron/rebuild@4.2.1(supports-color@7.2.0)':
+  '@electron/rebuild@4.2.1':
     dependencies:
       '@malept/cross-spawn-promise': 2.0.0
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       node-abi: 4.43.0
       node-api-version: 0.2.1
       node-gyp: 12.4.0
-      read-binary-file-arch: 1.0.6(supports-color@7.2.0)
+      read-binary-file-arch: 1.0.6
     transitivePeerDependencies:
       - supports-color
 
-  '@electron/universal@3.0.6(supports-color@7.2.0)':
+  '@electron/universal@3.0.6':
     dependencies:
       '@electron/asar': 4.3.4
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       plist: 3.1.0
     transitivePeerDependencies:
       - supports-color
 
-  '@electron/windows-sign@1.2.2(supports-color@7.2.0)':
+  '@electron/windows-sign@1.2.2':
     dependencies:
       cross-dirname: 0.1.0
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       fs-extra: 11.4.1
       minimist: 1.2.8
       postject: 1.0.0-alpha.6
@@ -1750,9 +1744,9 @@ snapshots:
       - supports-color
     optional: true
 
-  '@electron/windows-sign@2.1.0(supports-color@7.2.0)':
+  '@electron/windows-sign@2.1.0':
     dependencies:
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       graceful-fs: 4.2.12
       postject: 1.0.0-alpha.6
     transitivePeerDependencies:
@@ -2023,8 +2017,7 @@ snapshots:
 
   auto-bind@5.0.1: {}
 
-  balanced-match@1.0.2:
-    optional: true
+  balanced-match@1.0.2: {}
 
   balanced-match@4.0.4: {}
 
@@ -2044,7 +2037,6 @@ snapshots:
     dependencies:
       balanced-match: 1.0.2
       concat-map: 0.0.1
-    optional: true
 
   brace-expansion@5.1.0:
     dependencies:
@@ -2080,13 +2072,11 @@ snapshots:
 
   commander@11.1.0: {}
 
-  commander@5.1.0:
-    optional: true
+  commander@5.1.0: {}
 
   commander@9.5.0: {}
 
-  concat-map@0.0.1:
-    optional: true
+  concat-map@0.0.1: {}
 
   content-type@3.1.1: {}
 
@@ -2112,17 +2102,13 @@ snapshots:
 
   csstype@3.2.4: {}
 
-  debug@2.6.9(supports-color@7.2.0):
+  debug@2.6.9:
     dependencies:
       ms: 2.0.0
-    optionalDependencies:
-      supports-color: 7.2.0
 
-  debug@4.4.3(supports-color@7.2.0):
+  debug@4.4.3:
     dependencies:
       ms: 2.1.3
-    optionalDependencies:
-      supports-color: 7.2.0
 
   detect-libc@2.1.2: {}
 
@@ -2133,10 +2119,10 @@ snapshots:
       tn1150: 0.1.0
     optional: true
 
-  electron-installer-dmg@5.0.1(supports-color@7.2.0):
+  electron-installer-dmg@5.0.1:
     dependencies:
       '@types/appdmg': 0.5.5
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       minimist: 1.2.8
     optionalDependencies:
       appdmg: 0.6.6
@@ -2144,29 +2130,28 @@ snapshots:
       - supports-color
     optional: true
 
-  electron-squirrel-startup@1.0.1(supports-color@7.2.0):
+  electron-squirrel-startup@1.0.1:
     dependencies:
-      debug: 2.6.9(supports-color@7.2.0)
+      debug: 2.6.9
     transitivePeerDependencies:
       - supports-color
 
-  electron-winstaller@5.4.0(supports-color@7.2.0):
+  electron-winstaller@5.4.0:
     dependencies:
       '@electron/asar': 3.4.1
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       fs-extra: 7.0.1
       lodash: 4.18.1
       temp: 0.9.4
     optionalDependencies:
-      '@electron/windows-sign': 1.2.2(supports-color@7.2.0)
+      '@electron/windows-sign': 1.2.2
     transitivePeerDependencies:
       - supports-color
-    optional: true
 
-  electron@45.5.0(supports-color@7.2.0):
+  electron@45.5.0:
     dependencies:
       '@electron-internal/extract-zip': 1.0.10
-      '@electron/get': 5.1.0(supports-color@7.2.0)
+      '@electron/get': 5.1.0
       '@types/node': 24.19.4
     transitivePeerDependencies:
       - supports-color
@@ -2243,9 +2228,9 @@ snapshots:
     dependencies:
       filename-reserved-regex: 3.0.0
 
-  flora-colossus@3.0.2(supports-color@7.2.0):
+  flora-colossus@3.0.2:
     dependencies:
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
     transitivePeerDependencies:
       - supports-color
 
@@ -2266,7 +2251,6 @@ snapshots:
       graceful-fs: 4.2.12
       jsonfile: 4.0.0
       universalify: 0.1.2
-    optional: true
 
   fs-temp@1.2.1:
     dependencies:
@@ -2276,16 +2260,15 @@ snapshots:
   fs-xattr@0.3.1:
     optional: true
 
-  fs.realpath@1.0.0:
-    optional: true
+  fs.realpath@1.0.0: {}
 
   fsevents@2.3.3:
     optional: true
 
-  galactus@2.0.2(supports-color@7.2.0):
+  galactus@2.0.2:
     dependencies:
-      debug: 4.4.3(supports-color@7.2.0)
-      flora-colossus: 3.0.2(supports-color@7.2.0)
+      debug: 4.4.3
+      flora-colossus: 3.0.2
     transitivePeerDependencies:
       - supports-color
 
@@ -2320,12 +2303,8 @@ snapshots:
       minimatch: 3.1.5
       once: 1.4.0
       path-is-absolute: 1.0.1
-    optional: true
 
   graceful-fs@4.2.12: {}
-
-  has-flag@4.0.0:
-    optional: true
 
   ieee754@1.2.1: {}
 
@@ -2341,10 +2320,8 @@ snapshots:
     dependencies:
       once: 1.4.0
       wrappy: 1.0.2
-    optional: true
 
-  inherits@2.0.4:
-    optional: true
+  inherits@2.0.4: {}
 
   ink@7.1.1(@types/react@19.3.3)(react@19.3.1):
     dependencies:
@@ -2415,7 +2392,6 @@ snapshots:
   jsonfile@4.0.0:
     optionalDependencies:
       graceful-fs: 4.2.12
-    optional: true
 
   jsonfile@6.2.1:
     dependencies:
@@ -2484,8 +2460,7 @@ snapshots:
       log-update: 8.0.0
       wrap-ansi: 10.0.2
 
-  lodash@4.18.1:
-    optional: true
+  lodash@4.18.1: {}
 
   log-update@8.0.0:
     dependencies:
@@ -2517,10 +2492,8 @@ snapshots:
   minimatch@3.1.5:
     dependencies:
       brace-expansion: 1.1.22
-    optional: true
 
-  minimist@1.2.8:
-    optional: true
+  minimist@1.2.8: {}
 
   minipass@7.1.3: {}
 
@@ -2531,7 +2504,6 @@ snapshots:
   mkdirp@0.5.6:
     dependencies:
       minimist: 1.2.8
-    optional: true
 
   ms@2.0.0: {}
 
@@ -2544,12 +2516,12 @@ snapshots:
       imul: 1.0.1
     optional: true
 
-  music-metadata@13.0.2(supports-color@7.2.0):
+  music-metadata@13.0.2:
     dependencies:
       '@borewit/text-codec': 0.2.3
       '@tokenizer/token': 0.3.0
       content-type: 3.1.1
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
       media-typer: 2.0.0
       strtok3: 10.8.0
       token-types: 6.2.0
@@ -2601,7 +2573,6 @@ snapshots:
   once@1.4.0:
     dependencies:
       wrappy: 1.0.2
-    optional: true
 
   onetime@5.1.2:
     dependencies:
@@ -2624,8 +2595,7 @@ snapshots:
   path-exists@4.0.0:
     optional: true
 
-  path-is-absolute@1.0.1:
-    optional: true
+  path-is-absolute@1.0.1: {}
 
   path-key@2.0.1:
     optional: true
@@ -2692,9 +2662,9 @@ snapshots:
 
   react@19.3.1: {}
 
-  read-binary-file-arch@1.0.6(supports-color@7.2.0):
+  read-binary-file-arch@1.0.6:
     dependencies:
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
     transitivePeerDependencies:
       - supports-color
 
@@ -2720,7 +2690,6 @@ snapshots:
   rimraf@2.6.3:
     dependencies:
       glob: 7.2.3
-    optional: true
 
   rolldown@1.3.4:
     dependencies:
@@ -2806,16 +2775,11 @@ snapshots:
     dependencies:
       '@tokenizer/token': 0.3.0
 
-  sumchecker@3.0.1(supports-color@7.2.0):
+  sumchecker@3.0.1:
     dependencies:
-      debug: 4.4.3(supports-color@7.2.0)
+      debug: 4.4.3
     transitivePeerDependencies:
       - supports-color
-
-  supports-color@7.2.0:
-    dependencies:
-      has-flag: 4.0.0
-    optional: true
 
   tagged-tag@1.0.0: {}
 
@@ -2831,7 +2795,6 @@ snapshots:
     dependencies:
       mkdirp: 0.5.6
       rimraf: 2.6.3
-    optional: true
 
   terminal-size@4.0.1: {}
 
@@ -2891,8 +2854,7 @@ snapshots:
   undici@7.30.2:
     optional: true
 
-  universalify@0.1.2:
-    optional: true
+  universalify@0.1.2: {}
 
   universalify@2.0.1:
     optional: true
@@ -2938,8 +2900,7 @@ snapshots:
       ansi-styles: 6.2.3
       string-width: 8.3.0
 
-  wrappy@1.0.2:
-    optional: true
+  wrappy@1.0.2: {}
 
   ws@8.23.1: {}
 
