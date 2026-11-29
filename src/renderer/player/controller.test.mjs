@@ -1,0 +1,484 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { PlayerController } from './controller.ts';
+
+class MemoryAudio extends EventTarget {
+  src = '';
+  currentTime = 0;
+  duration = 40;
+  ended = false;
+  readyState = 1;
+  paused = true;
+  play() { this.paused = false; return Promise.resolve(); }
+  pause() { this.paused = true; this.dispatchEvent(new Event('pause')); }
+  removeAttribute() { this.src = ''; }
+  load() {}
+  fire(type) { this.dispatchEvent(new Event(type)); }
+}
+
+const first = { id: 'a', title: 'A', artist: 'Artist', origin: 'local', url: 'qymedia://track/a' };
+const second = { ...first, id: 'b', title: 'B', url: 'qymedia://track/b' };
+const online = { id: 'n', title: 'N', artist: 'Artist', origin: 'netease', sourceUrl: 'https://music.163.com/song?id=42' };
+const settled = () => new Promise(resolve => setImmediate(resolve));
+
+const qqSong = { id: 'qq:1ab', platformId: '1ab', title: 'Fixture', artist: 'Artist', origin: 'qq', duration: 40 };
+
+function qqPlayer(options = {}) {
+  let session, listener;
+  const commands = [];
+  const { openQQEngine = async () => ({ status: 'full', duration: 40 }), ...overrides } = options;
+  const provider = {
+    async resolvePlatformAudio() { return { status: 'unavailable' }; },
+    onProviderPlayback(fn) { listener = fn; return () => {}; },
+    openQQEngine(input) { session = input; return openQQEngine(input); },
+    async controlQQEngine(input) { commands.push(input); return true; },
+    ...overrides,
+  };
+  const context = setup({ provider });
+  return { ...context, commands, session: () => session,
+    emit(state, extra = {}) { listener({ state, sessionId: session.sessionId, trackId: session.trackId,
+      observation: 'media-element', duration: 40, fullVerified: state === 'ended', ...extra }); } };
+}
+
+test('QQ engine routes transport and advances to a local recording on a verified natural end', async () => {
+  const { player, view, media, commands, emit } = qqPlayer();
+  player.playTrack(qqSong, [qqSong, first]);
+  await settled();
+  assert.deepEqual(commands.map(c => c.action), ['play']);
+  assert.equal(view().playbackMethod, 'qq-engine');
+  assert.equal(view().bitrate, null);
+  emit('playing', { position: 0, codec: 'AAC', bitrate: 131000 });
+  assert.equal(view().actualOrigin, 'qq');
+  assert.equal(view().bitrate, 131000);
+  emit('playing', { position: 2 });
+  assert.equal(view().codec, 'AAC');
+  player.setVolume(0.4); player.seek(12);
+  player.pause(); player.resume();
+  await settled();
+  assert.deepEqual(commands.map(c => c.action), ['play', 'volume', 'seek', 'pause', 'play']);
+  assert.equal(commands[1].volume, 0.4); assert.equal(commands[2].position, 12);
+  emit('playing', { position: 39 });
+  emit('ended', { position: 40, sessionId: 'stale' });
+  assert.equal(view().current.id, qqSong.id);
+  emit('ended', { position: 40 });
+  await settled();
+  assert.equal(commands.at(-1).action, 'close');
+  assert.equal(view().current.id, first.id);
+  assert.equal(view().playbackMethod, 'local');
+  assert.equal(media.length, 1);
+});
+
+test('a short QQ recording waits for explicit preview, then stops on its own end', async () => {
+  const { player, view, commands, emit } = qqPlayer({ openQQEngine: async () => ({ status: 'preview', duration: 12 }) });
+  player.playTrack(qqSong, [qqSong, first]);
+  await settled();
+  assert.equal(view().previewConsentRequired, true);
+  player.resume();
+  assert.deepEqual(commands, []);
+  player.listenPreview();
+  assert.equal(commands[0].action, 'play');
+  emit('playing', { duration: 12, position: 0, preview: true });
+  emit('ended', { duration: 12, position: 12, preview: true });
+  await settled();
+  assert.equal(view().current.id, qqSong.id);
+  assert.equal(view().previewConsentRequired, true);
+  assert.equal(view().status, 'paused');
+});
+
+test('switching tracks cancels a pending QQ engine grant and keeps stale events silent', async () => {
+  let finish;
+  const { player, view, commands } = qqPlayer({ openQQEngine: () => new Promise(resolve => { finish = resolve; }) });
+  player.playTrack(qqSong, [qqSong, first]);
+  await settled();
+  player.next();
+  finish({ status: 'full', duration: 40 });
+  await settled();
+  assert.deepEqual(commands.map(c => c.action), ['close']);
+  assert.equal(view().current.id, first.id);
+});
+
+test('QQ engine surfaces a denial and never opens an official page to substitute playback', async () => {
+  let opened = false;
+  const { player, view } = qqPlayer({ openQQEngine: async () => ({ status: 'unavailable', message: '授权不可用' }),
+    openProvider: async () => { opened = true; }, controlProvider: async () => true });
+  player.playTrack(qqSong);
+  await settled();
+  assert.equal(view().status, 'error');
+  assert.equal(view().error, '授权不可用');
+  assert.equal(opened, false);
+});
+
+test('QQ direct streams and direct previews keep priority over opening the engine', async () => {
+  for (const status of ['full', 'preview']) {
+    const { player, view, media, session } = qqPlayer({ resolvePlatformAudio: async () => ({
+      status, duration: status === 'full' ? 40 : 12, url: 'qystream://track/sample' }),
+    });
+    player.playTrack(qqSong);
+    await settled();
+    assert.equal(session(), undefined);
+    assert.equal(view().playbackMethod, 'platform-stream');
+    assert.equal(media.length, status === 'full' ? 1 : 0);
+    assert.equal(view().previewConsentRequired, status === 'preview');
+  }
+});
+
+test('QQ streaming uses the catalogue timeline and never advances on a segment end without full evidence', async () => {
+  const { player, view, commands, emit } = qqPlayer({ openQQEngine: async () => ({ status: 'streaming', codec: 'AAC', duration: 4 }) });
+  player.playTrack(qqSong, [qqSong, first]);
+  await settled();
+  assert.equal(view().providerStatus, 'streaming');
+  assert.equal(view().duration, 40);
+  assert.equal(commands.at(-1).action, 'play');
+  emit('playing', { observation: 'web-audio', position: 1, duration: 4 });
+  assert.equal(view().previewConsentRequired, false);
+  assert.equal(player.verification.getSnapshot().at(-1).rangeUnconfirmed, true);
+  emit('ended', { observation: 'web-audio', position: 4, duration: 4, fullVerified: false });
+  assert.equal(view().current.id, qqSong.id);
+  assert.equal(view().providerStatus, 'unverified-end');
+});
+
+test('an explicit QQ preview discovered during streaming immediately pauses until consent', async () => {
+  const { player, view, commands, emit } = qqPlayer({ openQQEngine: async () => ({ status: 'streaming' }) });
+  player.playTrack(qqSong);
+  await settled();
+  emit('playing', { observation: 'web-audio', position: 1, duration: 4 });
+  emit('paused', { observation: 'web-audio', position: 2, duration: 12, preview: true });
+  assert.equal(view().previewConsentRequired, true);
+  assert.equal(view().duration, 12);
+  assert.deepEqual(commands.map(c => c.action), ['play', 'pause']);
+  player.resume();
+  assert.equal(commands.at(-1).action, 'pause');
+  player.listenPreview();
+  assert.equal(commands.at(-1).action, 'play');
+});
+
+function setup(options = {}) {
+  let json = null;
+  const storage = { read: () => json, write: value => { json = value; } };
+  const media = [];
+  const player = new PlayerController({
+    storage,
+    createAudio() { const audio = new MemoryAudio(); media.push(audio); return audio; },
+    ...options,
+  });
+  return { media, player, storage, view: player.getSnapshot };
+}
+
+test('stale audio events cannot end or fail a newly selected track', async () => {
+  const { player, media, view } = setup();
+  player.playTrack(first, [first, second]);
+  player.next();
+  assert.equal(media[0].paused, true);
+  assert.equal(media[0].src, '');
+  media[0].fire('ended');
+  media[0].fire('error');
+  await settled();
+  assert.equal(view().status, 'playing');
+  assert.equal(view().current.id, second.id);
+  media[1].fire('ended');
+  assert.equal(view().status, 'paused');
+});
+
+test('a blocked play request leaves a recoverable error', async () => {
+  const { player, view } = setup({ createAudio() {
+    const audio = new MemoryAudio();
+    audio.play = () => Promise.reject(new Error('decode failed'));
+    return audio;
+  } });
+  player.playTrack(first);
+  await settled();
+  assert.equal(view().status, 'error');
+  assert.ok(view().error);
+  assert.equal(view().actualOrigin, null);
+});
+
+test('repeat, shuffle and seek use the active playback session', async () => {
+  const { player, media, view } = setup({ random: () => 0 });
+  player.playTrack(first, [first, second]);
+  player.setOrder('repeat-one');
+  media.at(-1).fire('ended');
+  assert.equal(view().current.id, 'a');
+  player.next();
+  assert.equal(view().current.id, 'b');
+  player.setOrder('repeat-all');
+  media.at(-1).fire('ended');
+  assert.equal(view().current.id, 'a');
+  player.setOrder('shuffle');
+  player.next();
+  assert.equal(view().current.id, 'b');
+  player.previous();
+  assert.equal(view().current.id, 'a');
+  player.seek(12);
+  assert.equal(media.at(-1).currentTime, 12);
+  await settled();
+  player.pause();
+  assert.equal(view().status, 'paused');
+});
+
+test('reload preserves favorites, lists, local file bindings and paused position', async () => {
+  const { player, storage, view } = setup();
+  player.addTracks([online, first, second]);
+  player.bindLocalFile('n', 'a');
+  player.setQueue([view().library.find(t => t.id === 'n'), second]);
+  player.resume();
+  await settled();
+  assert.equal(view().actualOrigin, 'local');
+  player.seek(7);
+  player.pause();
+  const id = player.createPlaylist('Test');
+  player.addToPlaylist(id, ['n', 'b']);
+  player.toggleFavorite('n');
+  const restored = new PlayerController({ storage }).getSnapshot();
+  assert.equal(restored.status, 'paused');
+  assert.equal(restored.position, 7);
+  assert.equal(restored.current.localFileId, 'a');
+  assert.deepEqual(restored.favorites, ['n']);
+  assert.deepEqual(restored.playlists[0].trackIds, ['n', 'b']);
+  assert.deepEqual(restored.queue.map(t => t.id), ['n', 'b']);
+});
+
+test('external pages advance only on a verified complete event for the active session', async () => {
+  let emit, session, releaseClose;
+  const provider = {
+    onProviderPlayback(fn) { emit = fn; return () => {}; },
+    async openProvider(input) { session = input; },
+    controlProvider({ action }) {
+      return action === 'close' ? new Promise(resolve => { releaseClose = resolve; }) : Promise.resolve(true);
+    },
+  };
+  const { player, media, view } = setup({ provider });
+  player.playTrack(online, [online, first]);
+  await settled();
+  const send = (state, fullVerified = false, sessionId = session.sessionId) =>
+    emit({ state, trackId: 'n', sessionId, fullVerified });
+  send('playing');
+  assert.equal(view().status, 'playing');
+  assert.equal(view().sourceVerified, false);
+  send('ended', false);
+  assert.equal(view().providerStatus, 'unverified-end');
+  assert.equal(view().current.id, 'n');
+  send('playing');
+  send('ended', true, 'stale');
+  assert.equal(view().current.id, 'n');
+  send('ended', true);
+  assert.equal(view().current.id, 'a');
+  assert.equal(media.length, 0);
+  releaseClose(true);
+  await settled();
+  assert.equal(media.length, 1);
+  assert.equal(view().status, 'playing');
+  send('closed');
+  assert.equal(view().status, 'playing');
+});
+
+test('no playable source stops at the selected version', () => {
+  const { player, media, view } = setup();
+  player.playTrack(first, [first, online, second]);
+  media[0].fire('ended');
+  assert.equal(view().current.id, 'n');
+  assert.equal(view().status, 'error');
+  assert.equal(media.length, 1);
+});
+
+test('refreshing an imported playlist preserves its id, local name, row order and user removals', () => {
+  const { player, view, storage } = setup();
+  const third = { ...first, id: 'c' }, fourth = { ...first, id: 'd' }, fifth = { ...first, id: 'e' };
+  const source = { provider: 'qq', id: '42', url: 'https://example.test/playlist' };
+  const id = player.syncImportedPlaylist(source, '原歌单', [first, second, third, first], false);
+  player.renamePlaylist(id, '我的名字');
+  player.removeFromPlaylist(id, ['b']);
+  player.addTracks([fourth]); player.addToPlaylist(id, ['d']);
+  player.reorderPlaylist(id, 'd', -1);
+  assert.deepEqual(view().playlists[0].trackIds, ['a', 'd', 'c']);
+  const sameId = player.syncImportedPlaylist({ ...source, url: 'https://example.test/new' }, '线上改名',
+    [third, second, fifth, fifth], true);
+  assert.equal(sameId, id);
+  assert.equal(view().playlists.length, 1);
+  assert.equal(view().playlists[0].name, '我的名字');
+  assert.deepEqual(view().playlists[0].trackIds, ['d', 'c', 'e']);
+  const reopened = new PlayerController({ storage });
+  reopened.syncImportedPlaylist(source, '', [third, fifth], false);
+  reopened.syncImportedPlaylist(source, '', [second, third, fifth], false);
+  assert.deepEqual(reopened.getSnapshot().playlists[0].trackIds, ['d', 'c', 'e']);
+  assert.deepEqual(reopened.getSnapshot().playlists[0].origin.sourceTrackIds, ['b', 'c', 'e']);
+});
+
+test('declined source removals and manually re-added tracks stay local after another refresh', () => {
+  const { player, view } = setup();
+  const source = { provider: 'netease', id: '42', url: 'https://example.test/playlist' };
+  const id = player.syncImportedPlaylist(source, 'One', [first, second], false);
+  player.syncImportedPlaylist(source, 'One', [second], false);
+  player.removeFromPlaylist(id, ['b']);
+  player.addToPlaylist(id, ['b']);
+  player.syncImportedPlaylist(source, 'One', [], true);
+  assert.deepEqual(view().playlists[0].trackIds, ['a', 'b']);
+  const other = player.syncImportedPlaylist({ ...source, provider: 'qq' }, 'Two', [second], true);
+  assert.notEqual(other, id);
+  assert.equal(view().playlists.length, 2);
+});
+
+test('a partial upstream response keeps the baseline until complete data is available', () => {
+  const { player, view } = setup();
+  const source = { provider: 'qq', id: '42', url: 'https://example.test/playlist' };
+  player.syncImportedPlaylist(source, 'One', [first, second], false);
+  player.syncImportedPlaylist({ ...source, totalTracks: 3 }, 'One', [first], true);
+  assert.deepEqual(view().playlists[0].trackIds, ['a', 'b']);
+  assert.deepEqual(view().playlists[0].origin.sourceTrackIds, ['a', 'b']);
+  assert.deepEqual(view().playlists[0].origin.manualTrackIds, []);
+  player.syncImportedPlaylist({ ...source, totalTracks: 1 }, 'One', [first], true);
+  assert.deepEqual(view().playlists[0].trackIds, ['a']);
+});
+
+test('first preview requests one honest pause, explicit consent resumes it, and only a manual skip advances', async () => {
+  let emit, session;
+  const calls = [];
+  const provider = {
+    onProviderPlayback(fn) { emit = fn; return () => {}; },
+    async openProvider(input) { session = input; },
+    async controlProvider({ action }) { calls.push(action); return action !== 'pause'; },
+  };
+  const { player, media, view } = setup({ provider });
+  player.playTrack(online, [online, first]);
+  await settled();
+  const report = (state, fullVerified = false) => emit({ trackId: online.id, sessionId: session.sessionId,
+    state, fullVerified, preview: true, observation: 'page-controls' });
+  report('playing');
+  report('playing');
+  await settled();
+  assert.equal(view().status, 'playing');
+  assert.equal(view().providerStatus, 'preview');
+  assert.equal(view().previewConsentRequired, true);
+  assert.match(view().providerControlNotice, /未确认暂停/);
+  assert.equal(calls.filter(action => action === 'pause').length, 1);
+  report('paused');
+  player.resume();
+  await settled();
+  assert.equal(calls.filter(action => action === 'play').length, 1);
+  player.listenPreview();
+  await settled();
+  assert.equal(view().previewConsentRequired, false);
+  assert.equal(calls.filter(action => action === 'play').length, 2);
+  report('playing'); report('ended', true);
+  assert.equal(view().current.id, online.id);
+  assert.equal(view().sourceVerified, false);
+  assert.equal(calls.filter(action => action === 'pause').length, 1);
+  player.next();
+  await settled();
+  assert.equal(view().current.id, first.id);
+  assert.equal(media.length, 1);
+});
+
+function directProvider(resolvePlatformAudio) {
+  return { resolvePlatformAudio,
+    onProviderPlayback() { return () => {}; },
+    async openProvider() { assert.fail('a page must only open through the explicit original-platform action'); },
+    async controlProvider() { assert.fail('direct audio uses its own media controls'); },
+  };
+}
+const directFull = { status: 'full', url: 'qystream://track/grant', duration: 40, bitrate: 318900, codec: 'MP3' };
+
+test('platform streams use in-app audio, transient measured quality, and the existing queue controls', async () => {
+  const calls = [];
+  const provider = directProvider(async input => { calls.push(input); return directFull; });
+  const { player, view, media, storage } = setup({ provider });
+  const song = { ...online, duration: 40 };
+  player.playTrack(song, [song, first]);
+  await settled();
+  assert.deepEqual(calls, [{ provider: 'netease', id: '42', duration: 40 }]);
+  assert.equal(media[0].src, directFull.url);
+  assert.equal(view().playbackMethod, 'platform-stream');
+  assert.equal(view().bitrate, 318900);
+  assert.equal(view().codec, 'MP3');
+  assert.equal(view().actualOrigin, 'netease');
+  assert.equal(view().sourceVerified, false);
+  player.seek(10);
+  player.setVolume(0.38);
+  assert.equal(media[0].currentTime, 10);
+  assert.equal(media[0].volume, 0.38);
+  player.pause();
+  assert.equal(media[0].paused, true);
+  player.resume();
+  await settled();
+  media[0].fire('ended');
+  await settled();
+  assert.equal(view().current.id, first.id);
+  assert.equal(view().playbackMethod, 'local');
+  assert.equal(view().codec, null);
+  assert.equal(view().bitrate, null);
+  assert.equal(player.verification.getSnapshot().find(e => e.event === 'ended').finding, 'simulated');
+  assert.ok(!storage.read().includes('qystream:'));
+  assert.equal(new PlayerController({ storage }).getSnapshot().playbackMethod, null);
+});
+
+test('preview waits for explicit consent, retains catalogue duration, and always stops at preview end', async () => {
+  let count = 0;
+  const provider = directProvider(async () => ({ ...directFull, status:'preview', duration: 30, url:'qystream://track/preview-' + ++count }));
+  const { player, view, media, storage } = setup({ provider });
+  const song = { ...online, duration: 213 };
+  player.playTrack(song, [song, first]);
+  await settled();
+  assert.equal(view().previewConsentRequired, true);
+  player.resume();
+  assert.equal(media.length, 0);
+  player.listenPreview();
+  await settled();
+  assert.equal(media[0].src, 'qystream://track/preview-2');
+  assert.equal(view().status, 'playing');
+  media[0].duration = 30; media[0].fire('loadedmetadata');
+  assert.equal(JSON.parse(storage.read()).library[0].duration, 213);
+  media[0].fire('ended');
+  assert.equal(view().current.id, song.id);
+  assert.equal(view().previewConsentRequired, true);
+  assert.equal(view().status, 'paused');
+  assert.equal(view().sourceVerified, false);
+  assert.ok(player.verification.getSnapshot().some(e => e.event === 'preview'));
+});
+
+test('a shorter decoded stream stops for preview consent even when its descriptor declared full', async () => {
+  const provider = directProvider(async () => ({ ...directFull, duration: undefined }));
+  const { player, view, media } = setup({ provider });
+  const song = { ...online, duration: 213 };
+  player.playTrack(song, [song, first]); await settled();
+  media[0].duration = 30; media[0].fire('durationchange');
+  assert.equal(media[0].paused, true);
+  assert.equal(view().previewConsentRequired, true);
+  player.listenPreview(); await settled();
+  media[1].duration = 30; media[1].fire('durationchange');
+  assert.equal(view().previewConsentRequired, false);
+  media[1].fire('ended');
+  assert.equal(view().current.id, song.id);
+  assert.equal(view().status, 'paused');
+});
+
+test('stale resolution cannot restart audio after pause or selection, and a fresh grant can retry an unavailable track', async () => {
+  const pending = [];
+  const provider = directProvider(() => new Promise(resolve => pending.push(resolve)));
+  const { player, media, view } = setup({ provider });
+  player.playTrack(online, [online, first]);
+  player.pause();
+  pending.shift()(directFull); await settled();
+  assert.equal(media.length, 0);
+  player.resume();
+  player.playTrack(first);
+  pending.shift()(directFull); await settled();
+  assert.equal(media.length, 1);
+  assert.equal(view().playbackMethod, 'local');
+  player.playTrack(online);
+  pending.shift()({ status: 'unavailable', message: '该账号暂未获此录音的播放授权。' }); await settled();
+  assert.equal(view().status, 'error');
+  assert.equal(view().error, '该账号暂未获此录音的播放授权。');
+  assert.equal(view().bitrate, null);
+  player.resume();
+  pending.shift()(directFull); await settled();
+  assert.equal(view().status, 'playing');
+  assert.equal(media.at(-1).src, directFull.url);
+  const local = { ...first, bitrate: 1411200, codec:'PCM' };
+  player.addTracks([local]); player.bindLocalFile(online.id, first.id); player.resume();
+  await settled();
+  assert.equal(media.at(-1).src, local.url);
+  assert.equal(pending.length, 0);
+  assert.equal(view().actualOrigin, 'local');
+  assert.equal(view().playbackMethod, 'local');
+  assert.equal(view().codec, 'PCM');
+  assert.equal(view().bitrate, 1411200);
+});

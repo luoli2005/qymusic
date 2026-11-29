@@ -1,0 +1,34 @@
+const channels = require('../shared/channels.cjs');
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('desktop', {
+  pickAudioFiles: () => ipcRenderer.invoke(channels.musicPickFiles),
+  systemInfo: () => ipcRenderer.invoke(channels.musicSystemInfo),
+  exportReport: (report) => ipcRenderer.invoke(channels.musicExport, report),
+  loadLibraryState: () => ipcRenderer.sendSync(channels.musicLibraryRead),
+  saveLibraryState: (json) => ipcRenderer.invoke(channels.musicLibraryWrite, json),
+  resolvePlatformAudio: (input) => ipcRenderer.invoke(channels.musicResolveAudio, input),
+  getTrackArtwork: (input) => ipcRenderer.invoke(channels.musicArtwork, input),
+  getPlatformLyrics: (input) => ipcRenderer.invoke(channels.musicLyrics, input),
+  openQQEngine: (input) => ipcRenderer.invoke(channels.musicQqEngineOpen, input),
+  controlQQEngine: (input) => ipcRenderer.invoke(channels.musicQqEngineControl, input),
+  parseShare: (input) => ipcRenderer.invoke(channels.providerParseShare, input),
+  openProvider: (track) => ipcRenderer.invoke(channels.providerOpen, track),
+  openProviderHome: (provider) => ipcRenderer.invoke(channels.providerHome, provider),
+  openProviderLogin: (provider) => ipcRenderer.invoke(channels.providerLogin, provider),
+  finishProviderLogin: (provider) => ipcRenderer.invoke(channels.providerFinishLogin, provider),
+  syncLibrary: (provider) => ipcRenderer.invoke(channels.librarySync, provider),
+  syncPlaylist: (playlist) => ipcRenderer.invoke(channels.librarySyncPlaylist, playlist),
+  cancelLibrarySync: (provider) => ipcRenderer.invoke(channels.libraryCancel, provider),
+  onProviderReturn: (callback) => {
+    const listener = (_event, provider, reason) => callback(provider, reason);
+    ipcRenderer.on(channels.providerReturn, listener);
+    return () => ipcRenderer.removeListener(channels.providerReturn, listener);
+  },
+  controlProvider: (command) => ipcRenderer.invoke(channels.providerControl, command),
+  onProviderPlayback: (callback) => {
+    const listener = (_event, update) => callback(update);
+    ipcRenderer.on(channels.providerPlayback, listener);
+    return () => ipcRenderer.removeListener(channels.providerPlayback, listener);
+  },
+});

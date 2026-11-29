@@ -1,0 +1,82 @@
+import type { Track } from './media';
+import type { PlatformAudioRequest, PlatformAudioResult, ProviderEvent, QQEngineBridge } from './playback';
+
+export type MusicProvider = 'netease' | 'qq';
+export type SyncStatus = 'ready' | 'login-required' | 'unavailable';
+export interface AccountPlaylist {
+  provider: MusicProvider;
+  id: string;
+  title: string;
+  url: string;
+  kind: 'created' | 'collected' | 'liked' | 'unknown';
+  trackCount?: number;
+}
+export interface PlatformSong {
+  provider: MusicProvider;
+  kind: 'song';
+  id: string;
+  title: string;
+  url: string;
+  artist?: string;
+  artwork?: string;
+  duration?: number;
+}
+interface SyncResult {
+  status: SyncStatus;
+  complete: boolean;
+  account?: { name: string; id?: string };
+  message?: string;
+}
+export interface LibrarySyncResult extends SyncResult {
+  playlists: AccountPlaylist[];
+}
+export interface PlaylistSyncResult extends SyncResult {
+  tracks: PlatformSong[];
+  totalTracks?: number;
+}
+interface PlatformRecording {
+  provider: 'netease' | 'qq';
+  kind: 'song' | 'playlist';
+  id: string;
+  url: string;
+  title?: string;
+  artist?: string;
+  artwork?: string;
+  duration?: number;
+  totalTracks?: number;
+  tracks?: (Omit<PlatformRecording, 'tracks' | 'kind' | 'title'> & { kind: 'song'; title: string })[];
+}
+
+declare global {
+  interface Window {
+    desktop?: {
+      systemInfo(): Promise<{ platform: string; version: string }>;
+      pickAudioFiles(): Promise<Track[]>;
+      exportReport(report: string): Promise<boolean>;
+      loadLibraryState(): string | null;
+      saveLibraryState(json: string): Promise<boolean>;
+      getTrackArtwork(input: { provider: MusicProvider; id: string }): Promise<string | null>;
+      getPlatformLyrics(input: { provider: MusicProvider; id: string }): Promise<{
+        status: 'ready' | 'instrumental' | 'unavailable'; lrc?: string; translation?: string;
+      }>;
+      resolvePlatformAudio(input: PlatformAudioRequest): Promise<PlatformAudioResult>;
+      openQQEngine: QQEngineBridge['openQQEngine'];
+      controlQQEngine: QQEngineBridge['controlQQEngine'];
+      parseShare(input: string): Promise<PlatformRecording>;
+      openProviderHome(provider: 'qq' | 'netease'): Promise<boolean>;
+      openProviderLogin(provider: MusicProvider): Promise<boolean>;
+      finishProviderLogin(provider: MusicProvider): Promise<boolean>;
+      syncLibrary(provider: MusicProvider): Promise<LibrarySyncResult>;
+      syncPlaylist(playlist: Pick<AccountPlaylist, 'provider' | 'id' | 'url'> & Partial<AccountPlaylist>): Promise<PlaylistSyncResult>;
+      cancelLibrarySync(provider: MusicProvider): Promise<boolean>;
+      onProviderReturn(callback: (provider: MusicProvider, reason: 'focus' | 'closed') => void): () => void;
+      openProvider(input: string | {
+        url: string; id?: string; sessionId?: string; presentation?: 'embed' | 'page'; duration?: number;
+      }): Promise<PlatformRecording>;
+      controlProvider(input: {
+        action: 'play' | 'pause' | 'seek' | 'close'; trackId?: string; sessionId?: string; position?: number;
+      }): Promise<boolean>;
+      onProviderPlayback(listener: (event: ProviderEvent) => void): () => void;
+    };
+  }
+}

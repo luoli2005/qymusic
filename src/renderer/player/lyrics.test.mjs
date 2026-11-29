@@ -1,0 +1,25 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { currentLyric, parseLrc, platformLines } from "../../shared/lyrics.ts";
+
+test("timelines expand repeated timestamps and keep the intro unhighlighted", () => {
+  const lines = parseLrc("[ar:Artist]\n[offset:150]\n[00:02.50][00:06.50]One [voice]\n[00:10:250]Two");
+  assert.deepEqual(lines.map(l => [l.time, l.text]), [[2.35, "One [voice]"],[6.35,"One [voice]"],[10.1,"Two"]]);
+  assert.equal(currentLyric(lines, 0), -1);
+  assert.equal(currentLyric(lines, 6.35), 1);
+  assert.equal(currentLyric(lines, 4), 0);
+});
+
+test("word highlights use extended LRC markers and translations match the original timestamps", () => {
+  const lines = platformLines("[00:04.000]<00:04.000>First <00:04.750>line<00:05.00>\n[00:08]Second",
+    "[00:04]译文\n[00:07]不匹配");
+  assert.deepEqual(lines, [
+    {time:4,text:"First line",words:[{time:4,text:"First "},{time:4.75,text:"line"}],translation:"译文"},
+    {time:8,text:"Second"},
+  ]);
+});
+
+test("coincident and empty markers do not create unusable rows", () => {
+  const lines = parseLrc("[00:02]First\n[00:02]Second\n[00:03]\n[00:80]invalid");
+  assert.deepEqual(lines,[{time:2,text:"First\nSecond"}]);
+});

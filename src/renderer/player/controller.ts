@@ -1,0 +1,898 @@
+import { getStorage, initialState, orders, restore, serialize, validTime, type PlayerStorage } from './storage.ts';
+import type { PlaybackOrder, PlayerState, Playlist, PlaylistSource, Track, TrackResolver } from '../../shared/media';
+import { getPageBridge, getProviderBridge, type PlatformAudioResult, type ProviderBridge, type ProviderPageBridge, type ProviderEvent, type ProviderSession, type QQEngineBridge } from './provider.ts';
+import { PlaybackEvidence, type Trigger } from './evidence.ts';
+
+interface Options {
+  storage?: PlayerStorage;
+  createAudio?: () => HTMLAudioElement;
+  resolveTrack?: TrackResolver;
+  random?: () => number;
+  provider?: ProviderBridge;
+}
+
+interface QQSession {
+  trackId: string;
+  sessionId: string;
+  ready: boolean;
+  preview: boolean;
+  rangeUnknown: boolean;
+  started: boolean;
+  revisions: { transport: number; volume: number; seek: number };
+}
+
+function defaultResolver(track: Track): string {
+  if (track.origin === 'netease' || track.origin === 'qq') {
+    const name = track.origin === 'qq' ? 'QQ 音乐' : '网易云音乐';
+    throw new Error(track.unavailableReason ?? (track.availability === 'preview'
+      ? name + '仅提供试听。可打开原平台，或手动切到下一首。'
+      : '这首歌需要在' + name + '中播放。可打开原平台，或手动切到下一首。'));
+  }
+  if (!track.url) throw new Error('找不到音频文件，请重新添加该文件。');
+  return track.url;
+}
+
+const noOutput = { playbackMethod: null, bitrate: null, codec: null } as const;
+
+function quality(source: { bitrate?: number; codec?: string }) {
+  return {
+    bitrate: validTime(source.bitrate) && source.bitrate > 0 ? source.bitrate : null,
+    codec: typeof source.codec === 'string' && source.codec.trim() ? source.codec.trim() : null,
+  };
+}
+
+export function platformSongId(track: Track) {
+  if (track.platformId) return track.platformId;
+  if (track.id.startsWith(track.origin + ':')) return track.id.slice(track.origin.length + 1);
+  // Older imports may carry only their stable, original song link.
+  if (!track.sourceUrl) return null;
+  try {
+    const url = new URL(track.sourceUrl);
+    if (track.origin === 'netease' && url.hostname === 'music.163.com') {
+      const song = url.hash.startsWith('#/song?') ? new URL(url.hash.slice(1), url) : url;
+      return song.pathname === '/song' ? song.searchParams.get('id') : null;
+    }
+    if (track.origin === 'qq' && url.hostname === 'y.qq.com') {
+      return url.pathname.match(/\/songDetail\/([a-zA-Z0-9]+)\/?$/)?.[1] ?? null;
+    }
+  } catch { /* Invalid legacy metadata. */ }
+  return null;
+}
+
+function shorterThanCatalogue(seconds: number | undefined, expected: number | undefined) {
+  return validTime(seconds) && seconds > 0 && validTime(expected) && expected - seconds > 2;
+}
+
+function mergeTracks(library: Track[], items: Track[]): Track[] {
+  const result = new Map(library.map(t => [t.id, t]));
+  for (const item of items) {
+    if (item.id) result.set(item.id, { ...result.get(item.id), ...item });
+  }
+  return [...result.values()];
+}
+
+function matchTracks(library: Track[], items: Track[]): Track[] {
+  const byId = new Map(library.map(t => [t.id, t]));
+  return [...new Set(items.map(t => t.id))].flatMap(id => byId.get(id) ?? []);
+}
+
+function removePlaylistTracks(playlist: Playlist, ids: Set<string>): Playlist {
+  const trackIds = playlist.trackIds.filter(id => !ids.has(id));
+  if (trackIds.length === playlist.trackIds.length) return playlist;
+  const origin = playlist.origin;
+  if (!origin) return { ...playlist, trackIds };
+  const sourceIds = new Set(origin.sourceTrackIds);
+  const explicitlyRemoved = playlist.trackIds.filter(id => ids.has(id) && sourceIds.has(id));
+  return { ...playlist, trackIds, origin: { ...origin,
+    manualTrackIds: origin.manualTrackIds?.filter(id => !ids.has(id)),
+    excludedTrackIds: [...new Set([...(origin.excludedTrackIds ?? []), ...explicitlyRemoved])] } };
+}
+
+export class PlayerController {
+  readonly verification: PlaybackEvidence;
+  private state: PlayerState;
+  private listeners = new Set<() => void>();
+  private readonly storage: PlayerStorage;
+  private readonly createAudio: () => HTMLAudioElement;
+  private readonly resolveTrack: TrackResolver;
+  private readonly random: () => number;
+  private readonly provider?: ProviderPageBridge;
+  private readonly qqEngine?: QQEngineBridge;
+  private readonly resolvePlatformAudio?: ProviderBridge['resolvePlatformAudio'];
+  private readonly unsubscribeProvider?: () => void;
+  private providerSession: ProviderSession | null = null;
+  private qqSession: QQSession | null = null;
+  private closingProvider: Promise<void> | null = null;
+  private media: HTMLAudioElement | null = null;
+  private sourceRequest: AbortController | null = null;
+  private playAttempt = 0;
+  private wantsPlayback = false;
+  private pendingSeek: number | null = null;
+  private shuffleHistory: string[] = [];
+  private shuffleVisited = new Set<string>();
+  private savedAt = 0;
+  private saveGeneration = 0;
+  private storageReadable = true;
+
+  constructor(options: Options = {}) {
+    this.verification = new PlaybackEvidence(!!(options.createAudio || options.provider || options.resolveTrack));
+    this.storage = options.storage ?? getStorage();
+    this.createAudio = options.createAudio ?? (() => new Audio());
+    this.resolveTrack = options.resolveTrack ?? defaultResolver;
+    this.random = options.random ?? Math.random;
+    const bridge = options.provider ?? getProviderBridge();
+    this.provider = getPageBridge(bridge);
+    if (bridge?.openQQEngine && bridge.controlQQEngine && bridge.onProviderPlayback) this.qqEngine = bridge as QQEngineBridge;
+    this.resolvePlatformAudio = bridge?.resolvePlatformAudio?.bind(bridge);
+    try {
+      this.state = restore(this.storage.read());
+    } catch {
+      this.storageReadable = false;
+      this.state = { ...initialState(), storageError: '未能读取原曲库，本次更改暂未保存。' };
+    }
+    this.unsubscribeProvider = bridge?.onProviderPlayback?.(this.observeProvider);
+  }
+
+  getSnapshot = (): PlayerState => this.state;
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  };
+
+  private update(patch: Partial<PlayerState>, persist = false): void {
+    this.state = { ...this.state, ...patch };
+    for (const listener of this.listeners) listener();
+    if (persist) this.save();
+  }
+
+  save = (): void => {
+    if (!this.storageReadable) return;
+    const generation = ++this.saveGeneration;
+    this.savedAt = Date.now();
+    const fail = () => {
+      if (generation === this.saveGeneration && !this.state.storageError) {
+        this.update({ storageError: '曲库尚未保存，请检查本机存储空间。' });
+      }
+    };
+    try {
+      const result = this.storage.write(serialize(this.state));
+      void Promise.resolve(result).then(ok => {
+        if (ok === false) fail();
+        else if (generation === this.saveGeneration && this.state.storageError) this.update({ storageError: null });
+      }, fail);
+    } catch { fail(); }
+  };
+
+  private releaseMedia(): void {
+    this.verification.interrupt();
+    this.sourceRequest?.abort();
+    this.sourceRequest = null;
+    this.playAttempt++;
+    this.wantsPlayback = false;
+    this.pendingSeek = null;
+    const previous = this.media;
+    this.media = null;
+    if (previous) {
+      previous.pause();
+      previous.removeAttribute('src');
+      previous.load();
+    }
+    const session = this.qqSession || this.providerSession;
+    const control = this.qqSession ? this.qqEngine?.controlQQEngine.bind(this.qqEngine) : this.provider?.controlProvider.bind(this.provider);
+    this.providerSession = null;
+    this.qqSession = null;
+    if (session && control) {
+      const closing = control({ action: 'close', trackId: session.trackId, sessionId: session.sessionId }).then(() => undefined);
+      this.closingProvider = closing;
+      const clear = () => { if (this.closingProvider === closing) this.closingProvider = null; };
+      void closing.then(clear, clear);
+    }
+  }
+
+  private fail(reason: string): void {
+    const preview = this.state.providerStatus === 'preview' || (!this.resolvePlatformAudio && this.state.current?.availability === 'preview');
+    this.verification.fail(reason, preview);
+    this.releaseMedia();
+    this.update({ ...noOutput, status: 'error', error: reason, actualOrigin: null, providerStatus: 'none', sourceVerified: false, previewConsentRequired: false, providerControlNotice: null }, true);
+  }
+
+  private start(track: Track, position = 0, trigger: Trigger = 'select', acceptPreview = false): void {
+    this.releaseMedia();
+    this.verification.begin(track, position, trigger);
+    const request = new AbortController();
+    this.sourceRequest = request;
+    this.wantsPlayback = true;
+    this.pendingSeek = position > 0 ? position : null;
+    const localFile = track.localFileId ? this.state.library.find(t => t.id === track.localFileId && t.origin === 'local') : undefined;
+    const recording = localFile ?? track;
+    this.update({ ...noOutput, current: track, position, duration: recording.duration ?? 0, status: 'loading', error: null,
+      actualOrigin: null, providerStatus: 'none', sourceVerified: false, previewConsentRequired: false, providerControlNotice: null }, true);
+    const failed = (e: unknown) => {
+      if (this.sourceRequest === request) this.fail(e instanceof Error ? e.message : '无法载入音频。');
+    };
+    const load = () => {
+      if (this.sourceRequest !== request) return;
+      if (track.localFileId && !localFile) throw new Error('绑定的本地录音已移除，请重新选择文件。');
+      if ((recording.origin === 'qq' || recording.origin === 'netease') && this.resolvePlatformAudio) {
+        const id = platformSongId(track);
+        if (!id) throw new Error('缺少平台歌曲编号，请从原平台重新导入这首歌。');
+        void this.resolvePlatformAudio({ provider: recording.origin, id, duration: track.duration })
+          .catch((error: unknown) => {
+            if (recording.origin === 'qq' && this.qqEngine) return { status: 'unavailable' } as PlatformAudioResult;
+            throw error;
+          })
+          .then(result => {
+            if (this.sourceRequest !== request) return;
+            if (result.status === 'unavailable' && recording.origin === 'qq' && this.qqEngine) {
+              return this.openQQ(track, id, acceptPreview);
+            }
+            this.attachPlatformStream(result, track, request, acceptPreview);
+          }).catch(failed);
+        return;
+      }
+      if (!localFile && track.availability === 'preview' && this.provider && track.sourceUrl) {
+        this.wantsPlayback = false;
+        this.verification.preview();
+        this.update({ status: 'paused', providerStatus: 'preview', previewConsentRequired: true });
+        return;
+      }
+      if (!localFile && (track.availability === 'preview' || track.availability === 'unavailable')) {
+        throw new Error(track.unavailableReason || (track.availability === 'preview' ? '当前来源仅提供试听。' : '当前来源暂时无法播放这首歌。'));
+      }
+      if ((recording.origin === 'netease' || recording.origin === 'qq') && this.provider && track.sourceUrl) {
+        this.openProvider(track, request);
+        return;
+      }
+      const result = this.resolveTrack(recording, request.signal);
+      const attach = (url: string) => {
+        if (this.sourceRequest !== request) return;
+        if (recording.origin === 'local' || recording.origin === 'demo') {
+          this.update({ playbackMethod: recording.origin, ...quality(recording) });
+        }
+        this.attach(url, request);
+      };
+      if (typeof result === 'string') attach(result);
+      else void result.then(attach).catch(failed);
+    };
+    try {
+      if (this.closingProvider) void this.closingProvider.then(load).catch(failed);
+      else load();
+    } catch (e) { failed(e); }
+  }
+
+  private attachPlatformStream(result: PlatformAudioResult, track: Track, request: AbortController, acceptPreview: boolean): void {
+    if (this.sourceRequest !== request) return;
+    if (result.status === 'unavailable' || !result.url) throw new Error(result.message || '平台暂未提供可播放的音频。');
+    const url = new URL(result.url);
+    if (url.protocol !== 'qystream:' || url.host !== 'track' || url.username || url.password || url.pathname.length < 2) {
+      throw new Error('音源地址无效，请重新播放。');
+    }
+    const preview = result.status === 'preview' || shorterThanCatalogue(result.duration, track.duration);
+    this.update({ playbackMethod: 'platform-stream', ...quality(result),
+      duration: validTime(result.duration) && result.duration > 0 ? result.duration : this.state.duration,
+      providerStatus: preview ? 'preview' : 'none' });
+    if (preview) {
+      this.verification.preview();
+      if (!acceptPreview) {
+        this.wantsPlayback = false;
+        this.update({ status: 'paused', previewConsentRequired: true });
+        return;
+      }
+    }
+    this.attach(result.url, request, { preview, acceptPreview, expectedDuration: track.duration });
+  }
+
+  private async openQQ(track: Track, id: string, acceptPreview: boolean): Promise<void> {
+    const session: QQSession = { trackId: track.id, sessionId: crypto.randomUUID(), ready: false, preview: false, rangeUnknown: false, started: false,
+      revisions: { transport: 0, volume: 0, seek: 0 } };
+    const volume = this.state.volume;
+    this.qqSession = session;
+    this.update({ ...noOutput, playbackMethod: 'qq-engine', providerStatus: 'awaiting' });
+    const result = await this.qqEngine!.openQQEngine({ trackId: track.id, id, sessionId: session.sessionId, duration: track.duration, volume });
+    if (this.qqSession !== session) return;
+    if (result.status !== 'full' && result.status !== 'preview' && result.status !== 'streaming') throw new Error(result.message || 'QQ 音乐没有提供这首歌的应用内播放权限。');
+    session.rangeUnknown = result.status === 'streaming';
+    if (session.rangeUnknown) this.verification.unconfirmedRange();
+    session.preview = result.status === 'preview' || (!session.rangeUnknown && shorterThanCatalogue(result.duration, track.duration));
+    session.ready = true;
+    if (session.preview) {
+      this.verification.preview();
+      if (!acceptPreview) this.wantsPlayback = false;
+    }
+    this.update({ ...quality(result), duration: !session.rangeUnknown && validTime(result.duration) && result.duration > 0 ? result.duration : this.state.duration,
+      status: this.wantsPlayback ? 'loading' : 'paused', providerStatus: session.preview ? 'preview' : session.rangeUnknown ? 'streaming' : 'observed',
+      previewConsentRequired: session.preview && !acceptPreview });
+    if (volume !== this.state.volume) await this.qqCommand('volume', this.state.volume);
+    if (this.qqSession !== session) return;
+    if (this.pendingSeek !== null) {
+      const position = this.pendingSeek;
+      this.pendingSeek = null;
+      await this.qqCommand('seek', position);
+    }
+    if (this.qqSession === session && this.wantsPlayback) void this.qqCommand('play');
+  }
+
+  private async qqCommand(action: 'play' | 'pause' | 'volume' | 'seek', value?: number): Promise<void> {
+    const session = this.qqSession;
+    if (!session?.ready) return;
+    const kind = action === 'play' || action === 'pause' ? 'transport' : action;
+    const revision = ++session.revisions[kind];
+    const sent = await this.qqEngine!.controlQQEngine({ action, trackId: session.trackId, sessionId: session.sessionId,
+      ...(action === 'volume' && { volume: value }), ...(action === 'seek' && { position: value }) }).catch(() => false);
+    if (sent || this.qqSession !== session || session.revisions[kind] !== revision) return;
+    if (kind === 'transport') {
+      this.fail(action === 'play' ? 'QQ 官方播放器未能开始播放这首歌。' : 'QQ 官方播放器未确认暂停，已关闭本次播放。');
+    } else {
+      this.update({ providerControlNotice: action === 'seek' ? 'QQ 官方播放器未能调整播放进度。' : 'QQ 官方播放器未能调整音量。' });
+    }
+  }
+
+  private observeQQ(event: ProviderEvent): void {
+    const session = this.qqSession;
+    if (!session?.ready || event.trackId !== session.trackId || event.sessionId !== session.sessionId) return;
+    if (event.state === 'unavailable' || event.state === 'closed') {
+      this.fail(event.message || 'QQ 官方播放器已停止提供这首歌的音频。');
+      return;
+    }
+    const current = this.state.current!;
+    this.verification.catalogueDuration(event.expectedDuration);
+    const patch: Partial<PlayerState> = {};
+    if (validTime(event.position)) patch.position = event.position;
+    if ((!session.rangeUnknown || event.preview || event.fullVerified) && validTime(event.duration) && event.duration > 0) patch.duration = event.duration;
+    const observed = quality(event);
+    if (observed.codec) patch.codec = observed.codec;
+    if (observed.bitrate) patch.bitrate = observed.bitrate;
+    else if (observed.codec && observed.codec !== this.state.codec) patch.bitrate = null;
+    if (!session.preview && (event.preview || (!session.rangeUnknown && shorterThanCatalogue(event.duration, current.duration)))) {
+      session.preview = true;
+      session.rangeUnknown = false;
+      this.wantsPlayback = false;
+      this.verification.preview();
+      this.update({ ...patch, status: 'paused', providerStatus: 'preview', previewConsentRequired: true, sourceVerified: false });
+      void this.qqCommand('pause');
+      return;
+    }
+    if (event.state === 'playing') {
+      if (!this.wantsPlayback) { void this.qqCommand('pause'); return; }
+      session.started = true;
+      this.verification.playing('qq', 'qq-engine', event.position ?? this.state.position, session.rangeUnknown ? undefined : event.duration);
+      this.update({ ...patch, status: 'playing', actualOrigin: 'qq', providerStatus: session.preview ? 'preview' : session.rangeUnknown ? 'streaming' : 'observed',
+        error: null, providerControlNotice: null });
+      if (Date.now() - this.savedAt > 15000) this.save();
+    } else if (event.state === 'paused') {
+      if (this.wantsPlayback && !session.started) return;
+      if (this.state.status === 'paused' && (patch.position ?? this.state.position) === this.state.position
+        && (patch.duration ?? this.state.duration) === this.state.duration && (patch.codec ?? this.state.codec) === this.state.codec
+        && (patch.bitrate === undefined || patch.bitrate === this.state.bitrate)) return;
+      session.started = false;
+      this.wantsPlayback = false;
+      this.verification.paused(event.position, session.rangeUnknown ? undefined : event.duration);
+      this.update({ ...patch, status: 'paused' }, true);
+    } else if (event.state === 'ended' && session.started && this.wantsPlayback) {
+      const expected = event.expectedDuration ?? current.duration;
+      const duration = event.duration;
+      const complete = !session.preview && event.fullVerified && event.observation !== 'page-controls'
+        && validTime(expected) && expected > 0 && validTime(duration) && duration > 0 && Math.abs(duration - expected) <= 1.1;
+      const finding = this.verification.end(event.position ?? this.state.position, duration ?? 0, complete, 'official-widget-ended');
+      this.releaseMedia();
+      this.update({ ...patch, status: 'paused', sourceVerified: finding === 'original-complete',
+        providerStatus: session.preview ? 'preview' : complete ? 'observed' : 'unverified-end', previewConsentRequired: session.preview }, true);
+      if (complete) this.advance(true);
+    }
+  }
+
+  private openProvider(track: Track, request: AbortController, previewAccepted = false): void {
+    const bridge = this.provider!;
+    const sessionId = crypto.randomUUID();
+    this.update({ ...noOutput, playbackMethod: 'platform-page', providerStatus: previewAccepted ? 'preview' : 'awaiting', providerControlNotice: null });
+    const opening = bridge.openProvider({ id: track.id, sessionId, url: track.sourceUrl!, presentation: 'embed' });
+    const session: ProviderSession = { trackId: track.id, sessionId, opening, startOnOpen: true, ended: false,
+      preview: previewAccepted, controlRevision: 0 };
+    this.providerSession = session;
+    void opening.then(() => {
+      if (this.providerSession !== session) return;
+      if (session.startOnOpen) this.providerCommand('play');
+    }, e => {
+      if (this.sourceRequest === request) this.fail(e instanceof Error ? e.message : '平台页面未能打开。');
+    });
+  }
+
+  private providerCommand(action: 'play' | 'pause' | 'seek', position?: number): void {
+    const session = this.providerSession;
+    if (!session || !this.provider) return;
+    const bridge = this.provider;
+    const revision = ++session.controlRevision;
+    const stillCurrent = () => this.providerSession === session && session.controlRevision === revision;
+    const denied = () => {
+      if (!stillCurrent()) return;
+      if (session.preview) {
+        if (action === 'pause' && this.state.status === 'paused') return;
+        const notice = action === 'pause' ? '平台未确认暂停，请在平台页手动暂停试听。' : '请在平台页操作试听。';
+        this.update({ providerStatus: 'preview', providerControlNotice: notice });
+        return;
+      }
+      if (action !== 'play' && this.state.providerStatus === 'observed') {
+        this.update({ providerControlNotice: '平台未确认操作，请在平台页控制播放。' });
+        return;
+      }
+      this.wantsPlayback = false;
+      this.verification.manual();
+      this.update({ status: 'paused', providerStatus: 'manual', actualOrigin: null, sourceVerified: false });
+    };
+    void session.opening.then(() => {
+      if (!stillCurrent()) return false;
+      return bridge.controlProvider({ action, position, trackId: session.trackId, sessionId: session.sessionId });
+    }).then(sent => { if (!sent) denied(); }, denied);
+  }
+
+  private observeProvider = (event: ProviderEvent): void => {
+    if (this.qqSession) { this.observeQQ(event); return; }
+    const session = this.providerSession;
+    if (!session || event.trackId !== session.trackId || (event.sessionId && event.sessionId !== session.sessionId)) return;
+    if (session.ended && event.state === 'playing') {
+      this.verification.begin(this.state.current!, event.position ?? 0, 'resume');
+    }
+    this.verification.catalogueDuration(event.expectedDuration);
+    if (event.preview && !session.preview) {
+      session.preview = true;
+      session.startOnOpen = false;
+      this.verification.preview();
+      this.update({ previewConsentRequired: true, providerControlNotice: event.state === 'playing' ? '已请求平台暂停试听。' : null });
+      if (event.state === 'playing' || event.state === 'paused') this.providerCommand('pause');
+    }
+    const progress: Partial<PlayerState> = {};
+    if (validTime(event.position)) progress.position = event.position;
+    if (validTime(event.duration) && event.duration > 0) progress.duration = event.duration;
+    if (event.state === 'playing' || event.state === 'paused') {
+      session.ended = false;
+      this.wantsPlayback = event.state === 'playing';
+      if (this.wantsPlayback) this.verification.playing(this.state.current!.origin,
+        event.observation === 'page-controls' ? 'official-controls' : 'official-widget', event.position ?? this.state.position, event.duration);
+      else this.verification.paused(event.position, event.duration);
+      this.update({ ...progress, status: event.state, providerStatus: session.preview ? 'preview' : 'observed',
+        ...(event.state === 'paused' ? { providerControlNotice: null } : {}),
+        actualOrigin: this.wantsPlayback ? this.state.current!.origin : this.state.actualOrigin, sourceVerified: false, error: null });
+      if (Date.now() - this.savedAt > 15000) this.save();
+    } else if (event.state === 'ended' && !session.ended) {
+      session.ended = true;
+      this.wantsPlayback = false;
+      const complete = event.fullVerified && !session.preview && event.observation !== 'page-controls';
+      this.verification.end(event.position ?? this.state.position, event.duration ?? 0, complete, 'official-widget-ended');
+      this.update({ ...progress, status: 'paused', sourceVerified: complete, providerControlNotice: null,
+        providerStatus: session.preview ? 'preview' : complete ? 'observed' : 'unverified-end' }, true);
+      if (complete) this.advance(true);
+    } else if (event.state === 'unavailable' || event.state === 'closed') {
+      if (event.state === 'closed') this.providerSession = null;
+      if (event.state === 'closed') this.verification.interrupt('平台窗口已关闭。');
+      else this.verification.manual();
+      this.wantsPlayback = false;
+      const previewUnknown = session.preview && event.state === 'unavailable';
+      this.update({ status: previewUnknown ? 'unobserved' : 'paused', actualOrigin: null, sourceVerified: false,
+        previewConsentRequired: previewUnknown && this.state.previewConsentRequired,
+        providerControlNotice: previewUnknown ? '请在平台页确认当前试听状态。' : null,
+        providerStatus: event.state === 'closed' ? 'closed' : previewUnknown ? 'preview' : 'manual' }, true);
+    }
+  };
+
+  private attach(url: string, request: AbortController, stream?: { preview: boolean; acceptPreview: boolean; expectedDuration?: number }): void {
+    if (this.sourceRequest !== request) return;
+    if (!url) { this.fail('当前来源没有提供可播放的音频。'); return; }
+    const media = this.createAudio();
+    this.media = media;
+    const on = (event: string, fn: (event: Event) => void) => {
+      media.addEventListener(event, e => { if (this.media === media) fn(e); });
+    };
+    const syncDuration = () => {
+      if (validTime(media.duration) && media.duration !== this.state.duration) this.update({ duration: media.duration });
+      if (stream && !stream.preview && shorterThanCatalogue(media.duration, stream.expectedDuration)) {
+        stream.preview = true;
+        this.verification.preview();
+        if (!stream.acceptPreview) this.pause();
+        this.update({ providerStatus: 'preview', previewConsentRequired: !stream.acceptPreview, sourceVerified: false });
+      }
+    };
+    on('loadedmetadata', () => {
+      syncDuration();
+      if (this.pendingSeek !== null) this.applySeek(media);
+      const { current, duration, library, queue } = this.state;
+      if (current && !stream && !current.localFileId && duration && current.duration !== duration) {
+        const updated = { ...current, duration };
+        this.update({ current: updated, library: library.map(t => t.id === updated.id ? updated : t),
+          queue: queue.map(t => t.id === updated.id ? updated : t) }, true);
+      }
+    });
+    on('durationchange', syncDuration);
+    on('canplay', () => { if (this.pendingSeek !== null) this.applySeek(media); });
+    on('playing', () => { if (this.wantsPlayback) this.playing(); });
+    on('waiting', () => { if (this.wantsPlayback) this.update({ status: 'loading' }); });
+    on('pause', () => {
+      if (media.paused && !media.ended && this.state.status === 'playing') {
+        this.wantsPlayback = false;
+        this.verification.paused(media.currentTime, media.duration);
+        this.update({ status: 'paused' }, true);
+      }
+    });
+    on('timeupdate', () => {
+      this.verification.sample(media.currentTime, media.duration);
+      if (this.pendingSeek === null && validTime(media.currentTime) && this.state.position !== media.currentTime) {
+        this.update({ position: media.currentTime });
+        if (Date.now() - this.savedAt > 15000) this.save();
+      }
+    });
+    on('ended', e => {
+      if (this.wantsPlayback) {
+        const finding = this.verification.end(media.currentTime, media.duration, !!stream && !stream.preview,
+          e.isTrusted ? 'native-audio-ended' : 'synthetic-ended');
+        if (stream?.preview) {
+          this.releaseMedia();
+          this.update({ status: 'paused', position: this.state.duration, previewConsentRequired: true, sourceVerified: false }, true);
+          return;
+        }
+        if (stream) this.update({ sourceVerified: finding === 'original-complete' });
+        this.advance(true);
+      }
+    });
+    on('error', () => {
+      const code = media.error?.code;
+      this.fail(code === 2 ? '音频读取中断，请检查连接后重试。'
+        : code === 4 ? '找不到可播放的音频，或当前格式不受支持。' : '无法读取这首歌，请检查文件后重试。');
+    });
+    media.preload = 'auto';
+    media.volume = this.state.volume;
+    media.src = url;
+    if (!this.state.previewConsentRequired) this.playMedia(media);
+  }
+
+  private playMedia(media: HTMLAudioElement): void {
+    this.wantsPlayback = true;
+    const attempt = ++this.playAttempt;
+    this.update({ status: 'loading', error: null });
+    const failed = (e: unknown) => {
+      if (this.media !== media || this.playAttempt !== attempt) return;
+      this.fail(e instanceof Error && e.name === 'NotAllowedError' ? '请再次点击播放以允许音频输出。' : '音频未能播放，请检查文件或重新尝试。');
+    };
+    try {
+      void media.play().then(() => {
+        if (this.media === media && this.playAttempt === attempt && !media.paused) {
+          this.playing();
+        }
+      }, failed);
+    } catch (e) { failed(e); }
+  }
+
+  private playing(): void {
+    const current = this.state.current!;
+    const direct = this.state.playbackMethod === 'platform-stream';
+    this.verification.playing(current.localFileId ? 'local' : current.origin, direct ? 'official-stream' : 'html-audio',
+      this.media?.currentTime ?? this.state.position, this.media?.duration);
+    this.update({ status: 'playing', error: null, actualOrigin: current.localFileId ? 'local' : current.origin, sourceVerified: !direct });
+  }
+
+  playTrack = (track: Track, context?: Track[]): void => {
+    const library = mergeTracks(this.state.library, [...(context ?? []), track]);
+    const list = context ?? (this.state.queue.some(t => t.id === track.id) ? this.state.queue : [...this.state.queue, track]);
+    const queue = matchTracks(library, list.some(t => t.id === track.id) ? list : [...list, track]);
+    this.resetShuffle();
+    this.update({ library, queue });
+    this.start(queue.find(t => t.id === track.id)!);
+  };
+
+  pause = (): void => {
+    this.wantsPlayback = false;
+    this.playAttempt++;
+    if (this.qqSession) {
+      this.qqSession.started = false;
+      void this.qqCommand('pause');
+      this.verification.paused(this.state.position, this.qqSession.rangeUnknown ? undefined : this.state.duration);
+      this.update({ status: 'paused' }, true);
+      return;
+    }
+    if (this.providerSession) {
+      this.providerSession.startOnOpen = false;
+      this.providerCommand('pause');
+      return;
+    }
+    if (!this.media) this.releaseMedia();
+    this.media?.pause();
+    if (this.media) this.verification.paused(this.media.currentTime, this.media.duration);
+    if (this.state.current && this.state.status !== 'error') this.update({ status: 'paused' }, true);
+  };
+
+  resume = (): void => {
+    if (this.wantsPlayback || this.state.previewConsentRequired) return;
+    if (this.qqSession) {
+      this.wantsPlayback = true;
+      this.update({ status: 'loading' });
+      void this.qqCommand('play');
+      return;
+    }
+    if (this.providerSession) {
+      this.providerSession.startOnOpen = true;
+      this.providerCommand('play');
+      return;
+    }
+    const track = this.state.current ?? this.state.queue[0] ?? this.state.library[0];
+    if (!track) return;
+    if (!this.state.queue.length) { this.playTrack(track, this.state.library); return; }
+    if (!this.media) {
+      const position = this.state.duration > 0 && this.state.position >= this.state.duration ? 0 : this.state.position;
+      this.start(track, position, 'resume');
+    } else {
+      if (this.media.ended) this.seek(0);
+      this.playMedia(this.media);
+    }
+  };
+
+  togglePlayback = (): void => { if (this.wantsPlayback) this.pause(); else this.resume(); };
+
+  listenPreview = (): void => {
+    const track = this.state.current;
+    if (!track || this.state.providerStatus !== 'preview' || !this.state.previewConsentRequired) return;
+    if (this.state.playbackMethod === 'qq-engine') {
+      if (!this.qqSession) { this.start(track, 0, 'resume', true); return; }
+      this.wantsPlayback = true;
+      this.update({ status: 'loading', previewConsentRequired: false, providerControlNotice: null });
+      void this.qqCommand('play');
+      return;
+    }
+    if (this.state.playbackMethod === 'platform-stream') {
+      // Obtain a fresh grant in case the user waited on the consent prompt.
+      this.start(track, 0, 'resume', true);
+      return;
+    }
+    if (!this.provider || !track.sourceUrl) return;
+    this.update({ previewConsentRequired: false, providerControlNotice: null });
+    if (this.providerSession) {
+      // This explicit play replaces any pending pause. Later observations still carry the preview label.
+      this.providerSession.startOnOpen = false;
+      this.providerCommand('play');
+    } else {
+      const request = this.sourceRequest ?? new AbortController();
+      this.sourceRequest = request;
+      this.openProvider(track, request, true);
+    }
+  };
+
+  private applySeek(media: HTMLAudioElement): void {
+    if (this.pendingSeek === null || media.readyState < 1) return;
+    try {
+      const target = this.pendingSeek;
+      media.currentTime = validTime(media.duration) ? Math.min(target, media.duration) : target;
+      this.pendingSeek = null;
+      this.update({ position: media.currentTime });
+    } catch { /* Retry when the media becomes seekable. */ }
+  }
+
+  seek = (seconds: number): void => {
+    if (!this.state.current || !validTime(seconds)) return;
+    const position = this.state.duration ? Math.min(seconds, this.state.duration) : seconds;
+    this.verification.seek(position);
+    if (this.qqSession) {
+      if (this.qqSession.ready) void this.qqCommand('seek', position);
+      else this.pendingSeek = position;
+      return;
+    }
+    if (this.providerSession) { this.providerCommand('seek', position); return; }
+    this.pendingSeek = position;
+    this.update({ position });
+    if (this.media) this.applySeek(this.media);
+    this.save();
+  };
+
+  setVolume = (value: number): void => {
+    if (!Number.isFinite(value)) return;
+    const volume = Math.max(0, Math.min(value, 1));
+    if (this.media) this.media.volume = volume;
+    if (this.qqSession?.ready) void this.qqCommand('volume', volume);
+    this.update({ volume }, true);
+  };
+
+  setOrder = (order: PlaybackOrder): void => {
+    if (!orders.includes(order)) return;
+    this.resetShuffle();
+    this.update({ order }, true);
+  };
+
+  private resetShuffle(): void {
+    this.shuffleHistory = [];
+    this.shuffleVisited.clear();
+  }
+
+  private advance(ended: boolean): void {
+    const { current, queue, order } = this.state;
+    if (!queue.length) return;
+    const index = queue.findIndex(t => t.id === current?.id);
+    let target: Track | undefined;
+    if (ended && order === 'repeat-one') target = current ?? queue[0];
+    else if (order === 'shuffle') {
+      if (current) this.shuffleVisited.add(current.id);
+      let choices = queue.filter(t => !this.shuffleVisited.has(t.id));
+      if (!choices.length) {
+        this.shuffleVisited.clear();
+        if (current) this.shuffleVisited.add(current.id);
+        choices = queue.filter(t => t.id !== current?.id);
+      }
+      target = choices[Math.floor(this.random() * choices.length)] ?? queue[0];
+      if (current && current.id !== target.id) this.shuffleHistory.push(current.id);
+    } else if (index < queue.length - 1) target = queue[index + 1];
+    else if (order === 'repeat-all' || order === 'repeat-one') target = queue[0];
+    if (target) this.start(target, 0, ended ? 'auto-next' : 'manual-next');
+    else if (!ended && this.state.providerStatus === 'preview') {
+      this.releaseMedia();
+      this.update({ ...noOutput, status: 'paused', providerStatus: 'closed', previewConsentRequired: false, providerControlNotice: null, actualOrigin: null }, true);
+    } else if (ended) {
+      this.releaseMedia();
+      this.update({ status: 'paused', position: this.state.duration || this.state.position }, true);
+    }
+  }
+
+  next = (): void => { this.advance(false); };
+  previous = (): void => {
+    const { current, queue, order, position } = this.state;
+    if (!current) return;
+    if (position > 3) { this.seek(0); return; }
+    const last = order === 'shuffle' ? this.shuffleHistory.pop() : undefined;
+    let target = last ? queue.find(t => t.id === last) : undefined;
+    if (!target && order !== 'shuffle') {
+      const index = queue.findIndex(t => t.id === current.id);
+      target = queue[index - 1] ?? (order === 'repeat-all' || order === 'repeat-one' ? queue[queue.length - 1] : undefined);
+    }
+    if (target) this.start(target, 0, 'manual-previous');
+    else this.seek(0);
+  };
+
+  addTracks = (items: Track[]): void => {
+    if (!items.length) return;
+    const library = mergeTracks(this.state.library, items);
+    const queue = matchTracks(library, this.state.queue);
+    this.update({ library, queue, current: queue.find(t => t.id === this.state.current?.id) ?? null }, true);
+  };
+
+  setQueue = (items: Track[]): void => {
+    const library = mergeTracks(this.state.library, items);
+    const queue = matchTracks(library, items);
+    const current = queue.find(t => t.id === this.state.current?.id);
+    this.resetShuffle();
+    if (current) this.update({ library, queue, current }, true);
+    else {
+      this.releaseMedia();
+      const first = queue[0] ?? null;
+      this.update({ ...noOutput, library, queue, current: first, duration: first?.duration ?? 0,
+        position: 0, status: first ? 'paused' : 'idle', error: null, actualOrigin: null, providerStatus: 'none',
+        sourceVerified: false, previewConsentRequired: false, providerControlNotice: null }, true);
+    }
+  };
+
+  enqueue = (track: Track): void => { this.setQueue([...this.state.queue, track]); };
+  removeFromQueue = (id: string): void => {
+    this.setQueue(this.state.queue.filter(t => t.id !== id));
+  };
+
+  removeTrack = (id: string): void => {
+    if (this.state.current?.localFileId === id) {
+      this.fail('绑定的本地录音已移除，请重新选择文件。');
+    }
+    this.removeFromQueue(id);
+    this.update({ library: this.state.library.filter(t => t.id !== id),
+      favorites: this.state.favorites.filter(key => key !== id),
+      playlists: this.state.playlists.map(p => removePlaylistTracks(p, new Set([id]))) }, true);
+  };
+
+  bindLocalFile = (trackId: string, localFileId: string | null): void => {
+    const track = this.state.library.find(t => t.id === trackId);
+    if (!track || (track.origin !== 'qq' && track.origin !== 'netease')) return;
+    if (localFileId && !this.state.library.some(t => t.id === localFileId && t.origin === 'local')) return;
+    if ((track.localFileId ?? null) === localFileId) return;
+    if (this.state.current?.id === trackId) {
+      this.releaseMedia();
+      this.update({ ...noOutput, position: 0, duration: 0, error: null, status: 'paused', actualOrigin: null, providerStatus: 'none',
+        sourceVerified: false, previewConsentRequired: false, providerControlNotice: null });
+    }
+    this.addTracks([{ ...track, localFileId: localFileId ?? undefined }]);
+  };
+
+  toggleFavorite = (id: string): void => {
+    if (!this.state.library.some(t => t.id === id)) return;
+    const favorites = this.state.favorites;
+    this.update({ favorites: favorites.includes(id) ? favorites.filter(key => key !== id) : [...favorites, id] }, true);
+  };
+
+  createPlaylist = (name: string): string => {
+    const title = name.trim();
+    if (!title) return '';
+    const id = crypto.randomUUID();
+    this.update({ playlists: [...this.state.playlists, { id, name: title, trackIds: [] }] }, true);
+    return id;
+  };
+
+  renamePlaylist = (id: string, name: string): void => {
+    if (name.trim()) this.update({ playlists: this.state.playlists.map(p => p.id === id ? { ...p, name: name.trim() } : p) }, true);
+  };
+
+  deletePlaylist = (id: string): void => {
+    this.update({ playlists: this.state.playlists.filter(p => p.id !== id) }, true);
+  };
+
+  addToPlaylist = (id: string, trackIds: string[]): void => {
+    const library = new Set(this.state.library.map(t => t.id));
+    const additions = trackIds.filter(key => library.has(key));
+    this.update({ playlists: this.state.playlists.map(p => {
+      if (p.id !== id) return p;
+      const existing = new Set(p.trackIds);
+      const newIds = additions.filter(key => !existing.has(key));
+      const combined = [...new Set([...p.trackIds, ...newIds])];
+      if (!p.origin) return { ...p, trackIds: combined };
+      const added = new Set(newIds);
+      return { ...p, trackIds: combined, origin: { ...p.origin,
+        manualTrackIds: [...new Set([...(p.origin.manualTrackIds ?? []), ...newIds])],
+        excludedTrackIds: p.origin.excludedTrackIds?.filter(key => !added.has(key)) } };
+    }) }, true);
+  };
+
+  removeFromPlaylist = (id: string, trackIds: string[]): void => {
+    const removed = new Set(trackIds);
+    this.update({ playlists: this.state.playlists.map(p => p.id === id ? removePlaylistTracks(p, removed) : p) }, true);
+  };
+
+  reorderPlaylist = (id: string, trackId: string, step: -1 | 1): void => {
+    if (step !== -1 && step !== 1) return;
+    const playlist = this.state.playlists.find(p => p.id === id);
+    if (!playlist) return;
+    const index = playlist.trackIds.indexOf(trackId);
+    const next = index + step;
+    if (index < 0 || next < 0 || next >= playlist.trackIds.length) return;
+    const trackIds = [...playlist.trackIds];
+    [trackIds[index], trackIds[next]] = [trackIds[next], trackIds[index]];
+    this.update({ playlists: this.state.playlists.map(p => p.id === id ? { ...p, trackIds } : p) }, true);
+  };
+
+  syncImportedPlaylist = (source: PlaylistSource, name: string, tracks: Track[], removeMissing: boolean): string => {
+    if (!source.id || !source.url) return '';
+    const existing = this.state.playlists.find(p => p.origin?.provider === source.provider && p.origin.id === source.id);
+    const library = mergeTracks(this.state.library, tracks);
+    const sourceTrackIds = [...new Set(tracks.filter(t => !!t.id).map(t => t.id))];
+    const partial = !!source.partial || (source.totalTracks !== undefined && source.totalTracks > sourceTrackIds.length);
+    let playlist: Playlist;
+    if (!existing?.origin) {
+      playlist = { id: crypto.randomUUID(), name: name.trim() || '导入的歌单', trackIds: [...sourceTrackIds],
+        origin: { ...source, sourceTrackIds } };
+    } else {
+      const before = new Set(existing.origin.sourceTrackIds);
+      const latest = new Set(sourceTrackIds);
+      const manual = new Set(existing.origin.manualTrackIds);
+      const excluded = new Set(existing.origin.excludedTrackIds);
+      const kept = existing.trackIds.filter(id => {
+        if (partial || !before.has(id) || latest.has(id) || manual.has(id)) return true;
+        if (removeMissing) return false;
+        manual.add(id);
+        return true;
+      });
+      const alreadyPresent = new Set(kept);
+      const added = sourceTrackIds.filter(id => !alreadyPresent.has(id) && !before.has(id) && !excluded.has(id));
+      const baseline = partial ? [...new Set([...existing.origin.sourceTrackIds, ...sourceTrackIds])] : sourceTrackIds;
+      // Adopt the platform's order only when the prior account snapshot is still untouched.
+      const followsSource = !!source.accountSyncedAt && !!existing.origin.accountSyncedAt && !partial
+        && !manual.size && !excluded.size && existing.trackIds.length === existing.origin.sourceTrackIds.length
+        && existing.trackIds.every((id, index) => id === existing.origin!.sourceTrackIds[index]);
+      const refreshedName = source.sourceTitle && existing.name === existing.origin.sourceTitle ? source.sourceTitle : existing.name;
+      playlist = { ...existing, name: refreshedName, trackIds: followsSource ? sourceTrackIds : [...kept, ...added], origin: {
+        accountSyncedAt: existing.origin.accountSyncedAt, sourceTitle: existing.origin.sourceTitle,
+        ...source, sourceTrackIds: baseline,
+        manualTrackIds: [...manual], excludedTrackIds: [...excluded] } };
+    }
+    const playlists = existing ? this.state.playlists.map(p => p.id === existing.id ? playlist : p) : [...this.state.playlists, playlist];
+    const queue = matchTracks(library, this.state.queue);
+    this.update({ library, queue, current: queue.find(t => t.id === this.state.current?.id) ?? null, playlists }, true);
+    return playlist.id;
+  };
+
+  clearError = (): void => {
+    if (this.state.status === 'error') this.update({ status: 'paused', error: null });
+  };
+
+  dispose = (): void => {
+    this.releaseMedia();
+    this.unsubscribeProvider?.();
+    this.listeners.clear();
+  };
+}

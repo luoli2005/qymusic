@@ -1,31 +1,66 @@
 # 拾频
 
-拾频是一款本地优先的桌面音乐播放器。你可以把网易云音乐、QQ 音乐和本机文件加入同一张歌单，在同一窗口播放、看同步歌词和调整外观。
+拾频是一款本地优先的桌面音乐播放器。你可以把网易云音乐、QQ 音乐和本机录音放进同一张歌单，在同一个窗口看歌词、切歌和调整外观。仓库名为 qymusic，当前优先开发和验证 Apple Silicon Mac。
 
-**开发中的 Mac 版本**通过 `feat/mac-player` 分支提交评审。代码、平台播放能力与实测结果会随对应 PR 更新。[实现分支](https://github.com/luoli2005/qymusic/tree/feat/mac-player) · [查看实现 PR](https://github.com/luoli2005/qymusic/pulls?q=is%3Apr+head%3Afeat%2Fmac-player) · [验收 issue](https://github.com/luoli2005/qymusic/issues/1)
+![拾频的暖纸主题，演示曲《夜航》的歌词按当前播放时间高亮](docs/images/lyrics.jpg)
 
-## 设计
+## 开始听歌
 
-项目采用 Electron、React、TypeScript、Vite 和 SQLite。一个根 package.json 管理界面、队列、平台适配器以及桌面打包。主进程、预加载桥接、渲染界面和共享类型分别放在 `src/main`、`src/preload`、`src/renderer`、`src/shared`。macOS 与 Windows 共用 Electron Forge，首版优先在 Apple Silicon Mac 上验证。
+1. 在左栏选择「网易云音乐」或「QQ 音乐」，点「登录并同步歌单」，在平台的官方窗口完成登录。回到拾频后即可查看已同步的喜欢、自建和收藏歌单。同步页显示平台总数与实际读取的数量。
+2. 从两家的账号歌单打开曲目菜单，把歌曲加入同一张本地歌单。也可以从「添加音乐」粘贴分享链接或导入本机音频文件。选择「播放选集」可以直接体验随应用提供的四首器乐。
+3. 点歌名播放。底栏显示实际播放来源和本次音频可确认的编码、码率。平台只提供试听时，界面会显示试听状态；无法取得音源时也会保留歌单条目。
+4. 点底栏封面或歌词图标进入沉浸视图。歌词会跟随进度，点击某一行即可跳到对应位置。平台有对应译文时可以单独开关。导入的本地 LRC 优先显示；带逐词时间戳的 LRC 可以逐词高亮。
+5. 从「外观设置」切换深浅色、强调色、字号和间距。歌词可与封面并排或居中显示，背景可选封面柔光、暖纸或夜幕。设置会保存在本机，也可以导出或导入主题 JSON。
 
-登录会话和个人曲库保存在本机。曲目是否可以整曲播放以及能取得哪一档音质，由平台、录音和账号决定。应用分别记录试听、可验证的整曲、音源和音质。
+## 播放与音质
 
-## Mac 实播记录
+| 内容 | 如何验证 |
+| --- | --- |
+| 网易云音乐 | 拾频使用当前登录会话请求所选录音，拿到音源后在应用内播放。Apple Silicon 实测覆盖 MP3 320 kbps、FLAC 和曲终自动切歌。能否取得整曲及其音质取决于曲目和账号。 |
+| QQ 音乐 | 拾频读取账号歌单，并尝试通过当前会话取得音源或由应用内的 QQ 官方引擎播放。整曲、试听和不可用分别显示。引擎未提供可确认的编码或码率时，界面显示音质未知。 |
+| 本机文件 | 集成播放器读取所选文件。支持 MP3、FLAC、M4A、AAC、WAV、OGG、Opus 和 WebM，实际可解码格式取决于当前桌面运行时。 |
+| 双来源队列 | 曲终、来源和试听状态可在「播放记录」中检查。已在 Apple Silicon Mac 用登录账号的歌单验证双向自然切歌，公开验证进展见 [Mac 播放验收 issue](https://github.com/luoli2005/qymusic/issues/1)。 |
 
-在 Apple Silicon Mac 的一次会员账号测试中，点击一次播放后，队列先播放网易云 FLAC（35.805 秒，约 987 kbps），自动接上 QQ 音乐的付费原录音（98.149 秒，AAC 96 kbps 档，实测平均约 98 kbps），再接上网易云 FLAC（37.709 秒，约 511 kbps）。三首都自然播完，全程无拖动和换源。本次结果只覆盖测试的录音、账号与设备，Windows 实机仍待验证。[验收记录](https://github.com/luoli2005/qymusic/issues/1)
+Apple Silicon Mac 的一次登录账号实测中，点击一次播放后，三首原平台录音依次从头自然播完。全程无手动拖动或切换音源。
 
-## 本地开发
+| 顺序 | 原平台 | 录音时长 | 此次取得的音源 |
+| --- | --- | ---: | --- |
+| 1 | 网易云音乐 | 35.805 秒 | FLAC，约 987 kbps |
+| 2 | QQ 音乐 | 98.149 秒 | 平台标记需付费播放的会员录音；AAC，标称 96 kbps 档，实测平均约 98 kbps |
+| 3 | 网易云音乐 | 37.709 秒 | FLAC，约 511 kbps |
 
-实现落入开发分支后，使用 Node.js 24 和根目录 package.json 指定版本的 pnpm 运行：
+这些数值对应这一次的三首录音。平台实际授权、设备和录音版本都会影响可取得的音质。Windows 账号整曲播放、双向切歌和音质仍待实机验证。
+
+曲库、歌单及本地文件选择保存在本机 SQLite。平台登录会话由 Electron 在各自独立的持久化会话中管理。分享链接、歌曲和歌单使用稳定的来源标识，临时音频地址只供当次播放。平台曲目、歌词和专辑封面按需从相应平台读取。
+
+## 技术栈与开发
+
+项目采用单包结构，依赖和命令统一在根目录的 package.json 管理，版本固定在唯一的 pnpm-lock.yaml。主进程在 `src/main/`，窗口桥接在 `src/preload/`，React 界面在 `src/renderer/`，跨进程共享类型在 `src/shared/`。macOS 和 Windows 共用 Electron Forge 打包流程。
+
+Electron 承载桌面窗口、平台会话、媒体读取和本机 SQLite；React、TypeScript 与 Vite 构建界面。播放器维护统一的队列和时间轴，平台适配器负责目录、音源、歌词和封面。客户端按可取得的音源使用 HTML 音频或 QQ 官方播放引擎，界面通过受限的 Electron 桥接调用桌面能力。
+
+开发推荐使用 Node.js 24，以及根目录 package.json 指定版本的 pnpm。在项目根目录运行以下命令。
 
 ```sh
-git clone --branch feat/mac-player https://github.com/luoli2005/qymusic.git
-cd qymusic
 pnpm install --frozen-lockfile
+pnpm typecheck
 pnpm test
 pnpm start
 ```
 
+`pnpm start` 构建界面并启动桌面客户端。`pnpm dev` 用于浏览器中的界面开发。在 macOS 上生成 Apple Silicon 安装包。
+
+```sh
+pnpm package:mac
+```
+
+构建产物位于 `out/`。Mac 安装包使用本地签名，尚未经过 Apple 公证。Windows 构建入口是 `pnpm package:win`，Windows 实机播放兼容性仍待验证。
+
 ## 参考项目
 
-拾频从 Folia 的多来源歌单与全屏歌词主题、Mineradio 的独立歌词舞台和视觉布局获得设计启发。曲库、队列、同步适配器、桌面桥接和界面由本项目独立实现。[Folia](https://github.com/chthollyphile/folia-major) · [Mineradio](https://github.com/XxHuberrr/Mineradio-paused)
+拾频在产品设计与交互思路上参考了 [Folia](https://github.com/chthollyphile/folia-major) 和 [Mineradio](https://github.com/XxHuberrr/Mineradio-paused)。拾频的曲库、队列、同步适配器、桌面桥接和歌词界面在本仓库独立实现。
+
+- **Folia** 按来源组织播放能力，并通过不同排版与动效组织全屏歌词。拾频借鉴了按来源读取歌单、区分整曲与试听，以及将歌词布局作为外观设置的思路。[QQ 歌单分页](https://github.com/chthollyphile/folia-major/blob/a82d000d077e4731427bff895db5dc6b3c3c8c7b/sources/qq/core/qqProvider.ts#L810-L833) · [歌词主题预览](https://github.com/chthollyphile/folia-major/blob/a82d000d077e4731427bff895db5dc6b3c3c8c7b/README.md#L69-L122)
+- **Mineradio** 将歌词、封面和随音乐变化的画面组合为沉浸播放视图。拾频借鉴了独立歌词舞台、可调布局和本地自定义歌词的交互，提供自行设计的三种歌词背景。[歌词舞台与视觉控制](https://github.com/XxHuberrr/Mineradio-paused/blob/649c787d22fd283b5431899eca3ee6a509319247/README.md#L96-L104)
+
+仓库内演示器乐由项目合成，演示封面由项目生成，美术图标由项目绘制。参考项目的源码与素材遵循各自仓库所列许可。

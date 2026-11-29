@@ -1,0 +1,25 @@
+'use strict';
+
+module.exports = Object.freeze({
+  musicPickFiles: 'music:pick-files',
+  musicSystemInfo: 'music:system-info',
+  musicExport: 'music:export',
+  musicLibraryRead: 'music:library-read',
+  musicLibraryWrite: 'music:library-write',
+  musicResolveAudio: 'music:resolve-audio',
+  musicArtwork: 'music:artwork',
+  musicLyrics: 'music:lyrics',
+  musicQqEngineOpen: 'music:qq-engine-open',
+  musicQqEngineControl: 'music:qq-engine-control',
+  providerParseShare: 'provider:parse-share',
+  providerOpen: 'provider:open',
+  providerHome: 'provider:home',
+  providerLogin: 'provider:login',
+  providerFinishLogin: 'provider:finish-login',
+  librarySync: 'library:sync',
+  librarySyncPlaylist: 'library:sync-playlist',
+  libraryCancel: 'library:cancel',
+  providerReturn: 'provider:return',
+  providerControl: 'provider:control',
+  providerPlayback: 'provider:playback',
+});

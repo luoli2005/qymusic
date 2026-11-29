@@ -1,0 +1,68 @@
+import type { Track } from "./player";
+import { providerLabels } from "./player/platformTrack";
+const base = import.meta.env.BASE_URL;
+const records = [
+  ["night-sailing", "夜航", "Night Signals", 53.53],
+  ["rain-window", "雨的侧面", "Rain Window", 46.64],
+  ["glass-tide", "玻璃潮汐", "Glass Tide", 57.86],
+  ["before-dawn", "天亮以前", "Before Dawn", 49.83],
+] as const;
+export const demos: Track[] = records.map(([key, title, album, duration]) => ({
+  id: "demo:" + key,
+  origin: "demo",
+  title,
+  artist: "拾频录音室",
+  album,
+  artwork: base + "art/" + key + ".jpg",
+  url: base + "audio/" + key + ".m4a",
+  duration,
+}));
+export const heroArt = base + "art/night-sailing.jpg";
+export const originLabel: Record<string, string> = {
+  local: "本地音乐",
+  demo: "拾频原创",
+  ...providerLabels,
+};
+export function time(s: number = 0) {
+  const n = Number.isFinite(s) ? Math.max(0, Math.floor(s)) : 0;
+  return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
+}
+export type Theme = {
+  mode: "dark" | "light";
+  accent: "peach" | "mint" | "violet";
+  density: "comfortable" | "compact";
+  motion: boolean;
+  stage: "side" | "center";
+  stagePalette: "cover" | "paper" | "night";
+  translatedLyrics: boolean;
+  sideOrder: "library" | "playlists";
+  fontSize: "normal" | "large";
+};
+export const defaultTheme: Theme = {
+  mode: "dark",
+  accent: "peach",
+  density: "comfortable",
+  motion: true,
+  stage: "side",
+  stagePalette: "cover",
+  translatedLyrics: true,
+  sideOrder: "library",
+  fontSize: "normal",
+};
+export function readTheme(value: unknown): Theme {
+  const o = (value && typeof value === "object" ? value : {}) as Record<
+    string,
+    unknown
+  >;
+  return {
+    mode: o.mode === "light" ? "light" : "dark",
+    accent: o.accent === "mint" || o.accent === "violet" ? o.accent : "peach",
+    density: o.density === "compact" ? "compact" : "comfortable",
+    motion: typeof o.motion === "boolean" ? o.motion : true,
+    stage: o.stage === "center" ? "center" : "side",
+    stagePalette: o.stagePalette === "paper" || o.stagePalette === "night" ? o.stagePalette : "cover",
+    translatedLyrics: typeof o.translatedLyrics === "boolean" ? o.translatedLyrics : true,
+    sideOrder: o.sideOrder === "playlists" ? "playlists" : "library",
+    fontSize: o.fontSize === "large" ? "large" : "normal",
+  };
+}

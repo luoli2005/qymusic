@@ -1,0 +1,52 @@
+{
+  "name": "shipin",
+  "productName": "拾频",
+  "version": "0.3.0",
+  "description": "本地优先的桌面音乐播放器",
+  "author": "拾频",
+  "private": true,
+  "type": "module",
+  "main": "dist/main/index.cjs",
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "start": "pnpm build && electron-forge start",
+    "build": "pnpm typecheck && node scripts/build-main.mjs && vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test src/main/*.test.cjs src/renderer/player/*.test.mjs",
+    "test:desktop": "node --test src/main/*.test.cjs",
+    "package:mac": "pnpm build && node scripts/make.mjs darwin",
+    "package:win": "pnpm build && node scripts/make.mjs win32",
+    "make": "pnpm build && node scripts/make.mjs"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "electron": "45.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "@electron-forge/cli": "8.0.1",
+    "@electron-forge/maker-dmg": "8.0.1",
+    "@electron-forge/maker-squirrel": "8.0.1",
+    "esbuild": "0.28.2"
+  },
+  "dependencies": {
+    "music-metadata": "13.0.2",
+    "electron-squirrel-startup": "1.0.1"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "electron-winstaller",
+      "esbuild",
+      "fs-xattr",
+      "macos-alias"
+    ]
+  },
+  "config": {
+    "forge": "./forge.config.cjs"
+  }
+}

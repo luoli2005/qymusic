@@ -1,0 +1,1284 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { Icon, ToolButton } from "./icons";
+import { getPlayer, usePlayer, type Track } from "./player";
+import { Verification } from "./player/Verification";
+import {
+  demos,
+  defaultTheme,
+  heroArt,
+  originLabel,
+  readTheme,
+  time,
+  type Theme,
+} from "./content";
+import {
+  AddMusic,
+  cleanError,
+  Cover,
+  Modal,
+  Preferences,
+  type Bookmark,
+  type Shared,
+} from "./panels";
+import "./style.css";
+import { platformSongId } from "./player/controller";
+import { Stage } from "./LyricsStage";
+import { parseLrc } from "../shared/lyrics";
+import { AccountLibrary } from "./account/AccountLibrary";
+
+function readSaved<T>(key: string, fallback: T): T {
+  try {
+    return JSON.parse(localStorage.getItem(key) || "null") ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+const orderLabel = {
+  sequence: "顺序播放",
+  "repeat-all": "列表循环",
+  "repeat-one": "单曲循环",
+  shuffle: "随机播放",
+};
+type Page =
+  | "home"
+  | "library"
+  | "favorites"
+  | "demo"
+  | "local"
+  | "qq"
+  | "netease"
+  | string;
+type Confirm = { title: string; body: string; action: () => void };
+function App() {
+  const p = usePlayer();
+  const currentId = p.current?.id;
+  const provider = p.current?.origin;
+  const artworkId = p.current && (provider === "netease" || provider === "qq") ? platformSongId(p.current) : null;
+  const hasArtwork = Boolean(p.current?.artwork);
+  useEffect(() => {
+    const desktop = window.desktop;
+    if (!desktop?.getTrackArtwork || !artworkId || hasArtwork || (provider !== "netease" && provider !== "qq")) return;
+    let cancelled = false;
+    desktop.getTrackArtwork({ provider, id: artworkId }).then(artwork => {
+      if (!artwork || cancelled) return;
+      const player = getPlayer();
+      const latest = player.getSnapshot().current;
+      if (latest && latest.id === currentId && !latest.artwork) player.addTracks([{ ...latest, artwork }]);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [artworkId, currentId, provider, hasArtwork]);
+  const [page, go] = useState<Page>("home"),
+    [query, search] = useState("");
+  const [visibleCount, setVisibleCount] = useState(250);
+  useEffect(() => setVisibleCount(250), [page, query]);
+  const [dialog, setDialog] = useState(""),
+    [stage, setStage] = useState(false),
+    [showQueue, setQueuePanel] = useState(false);
+  const [rowAction, row] = useState<Track | null>(null),
+    [name, setName] = useState(""),
+    [nameMode, setNameMode] = useState("create");
+  const [afterCreate, assignAfter] = useState<Track | null>(null),
+    [confirm, ask] = useState<Confirm | null>(null);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>(() =>
+    readSaved("qiyin-bookmarks", []),
+  );
+  const [theme, updateTheme] = useState<Theme>(() =>
+    readTheme(readSaved("qiyin-theme", defaultTheme)),
+  );
+  const [message, msg] = useState("");
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lrcRef = useRef<HTMLInputElement>(null);
+  const lrcTarget = useRef<Track | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const viewRef = useRef<HTMLElement>(null);
+  const close = () => {
+    setDialog("");
+    row(null);
+    ask(null);
+  };
+  const notify = useCallback((s: string) => {
+    msg(s);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => msg(""), 4000);
+  }, []);
+  useEffect(() => {
+    if (!readSaved("qiyin-demo-loaded", false)) {
+      p.addTracks(demos);
+      localStorage.setItem("qiyin-demo-loaded", "true");
+    }
+  }, []);
+  useEffect(() => {
+    localStorage.setItem("qiyin-theme", JSON.stringify(theme));
+  }, [theme]);
+  useEffect(() => {
+    localStorage.setItem("qiyin-bookmarks", JSON.stringify(bookmarks));
+  }, [bookmarks]);
+  const change = (v: Page) => {
+    go(v);
+    search("");
+    setQueuePanel(false);
+    viewRef.current?.scrollTo({ top: 0 });
+  };
+  const playlist = p.playlists.find((pl) => pl.id === page);
+  const isProvider = page === "qq" || page === "netease";
+  const libraryById = React.useMemo(
+    () => new Map(p.library.map((t) => [t.id, t])),
+    [p.library],
+  );
+  const featured = demos
+    .map((t) => libraryById.get(t.id))
+    .filter((x): x is Track => !!x);
+  const playing = p.current || featured[0] || p.library[0] || null;
+  const rows = playlist
+    ? playlist.trackIds
+        .map((id) => libraryById.get(id))
+        .filter((t): t is Track => !!t)
+    : page === "favorites"
+      ? p.library.filter((t) => p.favorites.includes(t.id))
+      : page === "demo"
+        ? featured
+        : page === "local" || isProvider
+          ? p.library.filter((t) => t.origin === page)
+          : p.library;
+  const searchRows = query.trim()
+    ? p.library.filter((t) =>
+        [t.title, t.artist, t.album, originLabel[t.origin]]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.trim().toLowerCase()),
+      )
+    : rows;
+  const home = page === "home" && !query.trim();
+  const title = query.trim()
+    ? "搜索结果"
+    : playlist?.name ||
+      (
+        {
+          home: "聆听",
+          favorites: "我的收藏",
+          library: "全部歌曲",
+          demo: "夜航电台",
+          local: "本地音乐",
+          qq: "QQ 音乐",
+          netease: "网易云音乐",
+        } as Record<string, string>
+      )[page] ||
+      "我的歌单";
+  const play = () => {
+    if (p.current) {
+      p.togglePlayback();
+    } else if (playing) {
+      p.playTrack(playing, featured.length ? featured : rows);
+    }
+  };
+  const appAudio = p.playbackMethod === "platform-stream" || p.playbackMethod === "qq-engine" ||
+    playing?.origin === "demo" ||
+    playing?.origin === "local" ||
+    !!playing?.localFileId;
+  const seekable = !!p.current && (appAudio || p.providerStatus === "observed") &&
+    !(p.playbackMethod === "qq-engine" && (p.providerStatus === "preview" || p.providerStatus === "awaiting"));
+  const quality = p.playbackMethod && p.playbackMethod !== "platform-page"
+    ? [p.codec, p.bitrate ? Math.round(p.bitrate / 1000) + " kbps" : ""].filter(Boolean).join(" · ")
+    : "";
+  const playbackLabel = {
+    "qq-engine": "应用内 · QQ 官方引擎", "platform-stream": "应用内播放",
+    "platform-page": "平台播放器", local: "本机播放", demo: "本机播放",
+  };
+  const audioDescription = p.playbackMethod
+    ? [playbackLabel[p.playbackMethod], quality || "音质未报告", p.providerStatus === "streaming" && "播放范围待核实"].filter(Boolean).join(" · ")
+    : "";
+  const statusLine =
+    p.error ||
+    p.storageError ||
+    p.providerControlNotice ||
+    (p.providerStatus === "preview"
+      ? "平台仅提供试听 · 整曲队列已停在此处"
+      : p.providerStatus === "manual"
+        ? "请在官方页面操作 · 当前进度未验证"
+        : p.providerStatus === "awaiting"
+          ? "等待官方播放器开始"
+          : p.providerStatus === "unverified-end"
+            ? "播放已结束 · 整曲时长未确认"
+            : "");
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      const target = e.target as HTMLElement;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!dialog) {
+          setStage(false);
+          searchRef.current?.focus();
+        }
+        return;
+      }
+      if (e.key === "Escape") {
+        if (stage) setStage(false);
+        else if (showQueue) setQueuePanel(false);
+        else if (query) search("");
+        return;
+      }
+      if (
+        !dialog &&
+        !confirm &&
+        !["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(target.tagName) &&
+        e.code === "Space"
+      ) {
+        e.preventDefault();
+        play();
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [dialog, stage, showQueue, query, p, playing, confirm]);
+  const onboard = (
+    items: Track[],
+    newList?: string,
+    source?: Shared,
+    removeMissing = false,
+  ) => {
+    if (newList && source) {
+      const id = p.syncImportedPlaylist(
+        {
+          provider: source.provider,
+          id: source.id,
+          url: source.url,
+          totalTracks: source.totalTracks,
+        },
+        newList,
+        items,
+        removeMissing,
+      );
+      change(id);
+      notify("已保存 " + items.length + " 首公开曲目");
+      return;
+    }
+    p.addTracks(items);
+    if (newList) {
+      const id = p.createPlaylist(newList);
+      p.addToPlaylist(
+        id,
+        items.map((t) => t.id),
+      );
+      change(id);
+    } else if (playlist)
+      p.addToPlaylist(
+        playlist.id,
+        items.map((t) => t.id),
+      );
+    else if (!isProvider) change("library");
+    notify(
+      newList
+        ? "已导入「" + newList + "」中的 " + items.length + " 首曲目"
+        : "已添加 " + items.length + " 首曲目",
+    );
+  };
+  async function importFiles(bind?: Track) {
+    try {
+      if (!window.desktop) throw Error("请在 Mac 客户端中使用文件选择器");
+      const picked = await window.desktop.pickAudioFiles();
+      if (!picked.length) return;
+      const tracks = picked.map((t) => ({
+        ...t,
+        artist: t.artist || "未知艺人",
+        origin: "local" as const,
+      }));
+      if (bind) {
+        if (tracks.length !== 1) {
+          notify("请为这首收藏选择一个对应的音频文件");
+          return;
+        }
+        p.addTracks(tracks);
+        p.bindLocalFile(bind.id, tracks[0].id);
+        notify("已关联本地录音，播放时将标明实际来源");
+      } else {
+        onboard(tracks);
+        if (!playlist) change("local");
+      }
+      close();
+    } catch (e) {
+      notify(cleanError(e));
+    }
+  }
+  function create(forTrack: Track | null = null) {
+    assignAfter(forTrack);
+    setNameMode("create");
+    setName("");
+    setDialog("name");
+  }
+  function submitName(e: React.FormEvent) {
+    e.preventDefault();
+    const v = name.trim();
+    if (!v) return;
+    if (nameMode === "rename" && playlist) {
+      p.renamePlaylist(playlist.id, v);
+      notify("歌单已重命名");
+    } else {
+      const id = p.createPlaylist(v);
+      if (afterCreate) p.addToPlaylist(id, [afterCreate.id]);
+      change(id);
+      notify(afterCreate ? "已加入新歌单" : "歌单已创建");
+    }
+    close();
+  }
+  function lyrics(t: Track | null) {
+    if (!t) return;
+    lrcTarget.current = t;
+    lrcRef.current?.click();
+  }
+  function nav(id: Page, label: string, icon: string, extra?: React.ReactNode) {
+    return (
+      <button
+        className={"nav " + (page === id && !query ? "chosen" : "")}
+        onClick={() => change(id)}
+      >
+        <Icon name={icon} size={18} />
+        <span>{label}</span>
+        {extra}
+      </button>
+    );
+  }
+  function listbutton(t: Track) {
+    row(t);
+    setDialog("track");
+  }
+  const libraryNav = (
+    <div className="navgroup">
+      <span className="grouptext">资料库</span>
+      {nav("home", "聆听", "listen")}
+      {nav("library", "全部歌曲", "library")}
+      {nav("favorites", "我的收藏", "heart")}
+      {nav("local", "本地音乐", "folder")}
+    </div>
+  );
+  const sourceNav = (
+    <div className="navgroup">
+      <span className="grouptext">音乐来源</span>
+      {(["netease", "qq"] as const).map((id) => (
+        <button
+          key={id}
+          className={"nav " + (page === id && !query ? "chosen" : "")}
+          onClick={() => change(id)}
+        >
+          <i className={"source-icon " + id}>
+            <Icon name={id === "qq" ? "note" : "disc"} size={14} />
+          </i>
+          <span>{originLabel[id]}</span>
+        </button>
+      ))}
+    </div>
+  );
+  const playlistNav = (
+    <div className="navgroup lists">
+      <div className="grouprow">
+        <span className="grouptext">歌单</span>
+        <ToolButton
+          name="add"
+          label="新建歌单"
+          size={14}
+          onClick={() => create()}
+        />
+      </div>
+      {nav("demo", "夜航电台", "playlist")}
+      {p.playlists.map((pl) => (
+        <React.Fragment key={pl.id}>
+          {nav(pl.id, pl.name, "playlist")}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+  return (
+    <div
+      className={
+        "shell " +
+        theme.mode +
+        " " +
+        theme.density +
+        " accent-" +
+        theme.accent +
+        " " +
+        (theme.motion ? "motion" : "still") +
+        " font-" +
+        theme.fontSize
+      }
+    >
+      <aside className="sidebar">
+        <div className="windowdrag" />
+        <div className="brand">
+          <i className="record-mark" />
+          <span>
+            拾频<strong>SHIPIN</strong>
+          </span>
+        </div>
+        <div className="side-scroll">
+          {theme.sideOrder === "library" ? (
+            <>
+              {libraryNav}
+              {sourceNav}
+              {playlistNav}
+            </>
+          ) : (
+            <>
+              {playlistNav}
+              {libraryNav}
+              {sourceNav}
+            </>
+          )}
+        </div>
+        <div className="side-bottom">
+          <button className="nav" onClick={() => setDialog("verify")}>
+            <Icon name="clock" />
+            <span>播放记录</span>
+          </button>
+          <button className="nav" onClick={() => setDialog("theme")}>
+            <Icon name="settings" />
+            <span>外观设置</span>
+          </button>
+        </div>
+      </aside>
+      <div className="workspace">
+        <header className="topbar">
+          <span className="crumb">
+            <Icon name="disc" size={15} />
+            <span>我的音乐</span>
+            <i>/</i>
+            <strong>{title}</strong>
+          </span>
+          <div className="search">
+            <Icon name="search" size={15} />
+            <input
+              ref={searchRef}
+              aria-label="搜索曲库"
+              placeholder="搜索歌曲、艺人…"
+              value={query}
+              onChange={(e) => search(e.target.value)}
+            />
+            {query ? (
+              <button aria-label="清除搜索" onClick={() => search("")}>
+                <Icon name="close" size={13} />
+              </button>
+            ) : (
+              <kbd>⌘ K</kbd>
+            )}
+          </div>
+          <button className="add-top" onClick={() => setDialog("add")}>
+            <Icon name="add" size={16} />
+            添加音乐
+          </button>
+        </header>
+        <main ref={viewRef} className="mainview">
+          {home && (
+            <>
+              <div className="pagehead">
+                <h1>聆听</h1>
+              </div>
+              <section
+                className="hero"
+                style={{ backgroundImage: "url(" + heroArt + ")" }}
+                aria-label="夜航电台精选歌单"
+              >
+                <div className="hero-shade" />
+                <div className="hero-content">
+                  <div className="eyebrow">
+                    <span className="mini-wave">
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    原创选集 <b>／</b> VOL. 01
+                  </div>
+                  <h2>夜航电台</h2>
+                  <div className="hero-sub">Night Signals</div>
+                  <div className="hero-actions">
+                    <button
+                      className="primary"
+                      disabled={!featured.length}
+                      onClick={() => {
+                        if (featured[0]) p.playTrack(featured[0], featured);
+                      }}
+                    >
+                      <Icon name="play" size={16} />
+                      播放选集
+                    </button>
+                    <button
+                      className="hero-link"
+                      onClick={() => change("demo")}
+                    >
+                      查看歌单 <Icon name="chevron" size={14} />
+                    </button>
+                  </div>
+                </div>
+                <span className="count-plate">
+                  <Icon name="disc" size={14} />
+                  {featured.length} 首 · 原创器乐
+                </span>
+              </section>
+            </>
+          )}
+          {!home && (
+            <header className="collectionhead">
+              {page === "demo" && !query ? (
+                <img
+                  className="collection-art"
+                  src={heroArt}
+                  alt="夜航电台封面"
+                />
+              ) : (
+                <span className={"collection-icon " + (isProvider ? page : "")}>
+                  <Icon
+                    name={
+                      query
+                        ? "search"
+                        : page === "favorites"
+                          ? "heart"
+                          : playlist
+                            ? "playlist"
+                            : isProvider
+                              ? "note"
+                              : "library"
+                    }
+                    size={31}
+                  />
+                </span>
+              )}
+              <div>
+                <span className="grouptext">
+                  {query
+                    ? "曲库搜索"
+                    : playlist || page === "demo"
+                      ? "我的歌单"
+                      : isProvider
+                        ? "音乐来源"
+                        : "资料库"}
+                </span>
+                <h1>{title}</h1>
+                <p>
+                  {searchRows.length}{" "}
+                  {isProvider && !query ? "首已在本机曲库" : "首歌曲"}
+                  {page === "demo" ? " · 拾频录音室" : ""}
+                </p>
+              </div>
+              {playlist && (
+                <ToolButton
+                  name="more"
+                  label="管理歌单"
+                  onClick={() => setDialog("manage")}
+                />
+              )}
+            </header>
+          )}
+          {(page === "qq" || page === "netease") && !query && (
+            <AccountLibrary
+              provider={page}
+              playlists={p.playlists}
+              onOpen={change}
+            />
+          )}
+          {(!isProvider || query || searchRows.length > 0) && (
+            <>
+              <div className="sectionhead">
+                <div>
+                  <h2>
+                    {home
+                      ? "我的曲库"
+                      : query
+                        ? "匹配的曲目"
+                        : isProvider
+                          ? "已添加到曲库"
+                          : "曲目列表"}
+                  </h2>
+                  {home && <span className="counter">{rows.length}</span>}
+                </div>
+                {home ? (
+                  <button
+                    className="textbutton"
+                    onClick={() => change("library")}
+                  >
+                    查看全部 <Icon name="chevron" size={14} />
+                  </button>
+                ) : (
+                  <div className="list-tools">
+                    {searchRows.length > 0 && (
+                      <button
+                        className="quiet smallbtn"
+                        onClick={() => p.playTrack(searchRows[0], searchRows)}
+                      >
+                        <Icon name="play" size={12} />
+                        顺序播放
+                      </button>
+                    )}
+                    <button
+                      className="textbutton"
+                      onClick={() => setDialog("add")}
+                    >
+                      <Icon name="add" size={15} />
+                      添加
+                    </button>
+                  </div>
+                )}
+              </div>
+              {searchRows.length ? (
+                <>
+                  <div className="tracklist" role="table" aria-label="歌曲列表">
+                    <div className="trackhead rowgrid" role="row">
+                      <span>#</span>
+                      <span>歌曲 / 艺人</span>
+                      <span className="albumcol">专辑</span>
+                      <span>来源</span>
+                      <span className="durcol">
+                        <Icon name="clock" size={13} />
+                      </span>
+                      <span />
+                    </div>
+                    {searchRows
+                      .slice(0, home ? 6 : visibleCount)
+                      .map((t, i) => {
+                        const active = p.current?.id === t.id;
+                        return (
+                          <div
+                            className={
+                              "trackrow rowgrid " + (active ? "current" : "")
+                            }
+                            key={t.id}
+                            role="row"
+                          >
+                            <button
+                              className="indexbtn"
+                              aria-label={"播放 " + t.title}
+                              onClick={() =>
+                                active
+                                  ? p.togglePlayback()
+                                  : p.playTrack(t, searchRows)
+                              }
+                            >
+                              <span>
+                                {active && p.status === "playing" ? (
+                                  <Icon name="wave" size={15} />
+                                ) : (
+                                  String(i + 1).padStart(2, "0")
+                                )}
+                              </span>
+                              <i>
+                                <Icon
+                                  name={
+                                    active && p.status === "playing"
+                                      ? "pause"
+                                      : "play"
+                                  }
+                                  size={14}
+                                />
+                              </i>
+                            </button>
+                            <button
+                              className="songcell"
+                              onClick={() =>
+                                active
+                                  ? p.togglePlayback()
+                                  : p.playTrack(t, searchRows)
+                              }
+                            >
+                              <Cover track={t} />
+                              <span>
+                                <strong>{t.title}</strong>
+                                <small>{t.artist}</small>
+                              </span>
+                            </button>
+                            <span className="albumcol albumname">
+                              {t.album || "—"}
+                            </span>
+                            <span>
+                              <i className={"source-pill " + t.origin}>
+                                <b />
+                                {originLabel[t.origin]}
+                              </i>
+                            </span>
+                            <span className="durcol">
+                              {t.duration ? time(t.duration) : "—"}
+                            </span>
+                            <ToolButton
+                              name="more"
+                              label={t.title + "的更多操作"}
+                              onClick={() => listbutton(t)}
+                            />
+                          </div>
+                        );
+                      })}
+                  </div>
+                  {!home && visibleCount < searchRows.length && (
+                    <button
+                      className="quiet load-tracks"
+                      onClick={() => setVisibleCount((n) => n + 250)}
+                    >
+                      加载更多曲目（已显示 {visibleCount} / {searchRows.length}
+                      ）
+                    </button>
+                  )}
+                </>
+              ) : (
+                <div className="empty">
+                  <Icon
+                    name={
+                      query ? "search" : page === "favorites" ? "heart" : "disc"
+                    }
+                    size={32}
+                  />
+                  <h3>
+                    {query
+                      ? "没有找到匹配的歌曲"
+                      : page === "favorites"
+                        ? "收藏还空着"
+                        : "还没有歌曲"}
+                  </h3>
+                  <p>
+                    {query
+                      ? "换一个歌名或艺人试试。"
+                      : page === "favorites"
+                        ? "点播放栏的爱心，就能在这里找到它。"
+                        : "从本机文件或平台分享链接添加音乐。"}
+                  </p>
+                  {!query && page !== "favorites" && (
+                    <button
+                      className="quiet"
+                      onClick={() =>
+                        page === "local" ? void importFiles() : setDialog("add")
+                      }
+                    >
+                      添加音乐
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+          {isProvider && !query && bookmarks.some((b) => b.origin === page) && (
+            <section className="bookmarks">
+              <h3>平台歌单链接</h3>
+              {bookmarks
+                .filter((b) => b.origin === page)
+                .map((b) => (
+                  <div key={b.url}>
+                    <button
+                      className="textbutton"
+                      onClick={() => {
+                        p.pause();
+                        window.desktop
+                          ?.openProvider({ url: b.url })
+                          .catch((e) => notify(cleanError(e)));
+                      }}
+                    >
+                      <Icon name="link" />
+                      {b.name}
+                    </button>
+                    <ToolButton
+                      name="trash"
+                      label="移除歌单链接"
+                      onClick={() =>
+                        setBookmarks((prev) =>
+                          prev.filter((it) => it.url !== b.url),
+                        )
+                      }
+                    />
+                  </div>
+                ))}
+            </section>
+          )}
+        </main>
+      </div>
+      {showQueue && (
+        <aside className="queuepanel" aria-label="播放队列">
+          <header>
+            <div>
+              <span className="grouptext">正在聆听</span>
+              <h2>
+                播放队列 <small>{p.queue.length}</small>
+              </h2>
+            </div>
+            <ToolButton
+              name="close"
+              label="关闭队列"
+              onClick={() => setQueuePanel(false)}
+            />
+          </header>
+          {p.queue.length ? (
+            p.queue.map((t, i) => (
+              <div
+                className={
+                  "queueitem " + (t.id === p.current?.id ? "selected" : "")
+                }
+                key={t.id}
+              >
+                <button onClick={() => p.playTrack(t, p.queue)}>
+                  <Cover track={t} />
+                  <span>
+                    <strong>{t.title}</strong>
+                    <small>
+                      {t.artist} · {originLabel[t.origin]}
+                    </small>
+                  </span>
+                </button>
+                <ToolButton
+                  name="up"
+                  label={"前移 " + t.title}
+                  disabled={i === 0}
+                  size={14}
+                  onClick={() => {
+                    const q = [...p.queue];
+                    [q[i - 1], q[i]] = [q[i], q[i - 1]];
+                    p.setQueue(q);
+                  }}
+                />
+                <ToolButton
+                  name="close"
+                  label={"从队列移除 " + t.title}
+                  size={14}
+                  onClick={() => p.removeFromQueue(t.id)}
+                />
+              </div>
+            ))
+          ) : (
+            <p className="muted">播放一首歌，或从曲目菜单加入队列。</p>
+          )}
+        </aside>
+      )}
+      <footer className="playerbar">
+        <div className="playing-meta">
+          <button
+            className="cover-open"
+            onClick={() => playing && setStage(true)}
+            title="进入沉浸播放"
+          >
+            <Cover track={playing} size="medium" />
+          </button>
+          <span>
+            <strong>{playing?.title || "尚未选择歌曲"}</strong>
+            <small>
+              {playing?.artist || "拾频"}
+              {p.current &&
+              p.actualOrigin &&
+              (p.current.origin === "qq" || p.current.origin === "netease")
+                ? " · " + originLabel[p.actualOrigin]
+                : ""}
+            </small>
+            {p.current && audioDescription && <small className="audio-quality" title={audioDescription}>{audioDescription}</small>}
+          </span>
+          {playing && (
+            <ToolButton
+              name="heart"
+              label={
+                p.favorites.includes(playing.id) ? "取消收藏" : "收藏当前歌曲"
+              }
+              active={p.favorites.includes(playing.id)}
+              onClick={() => p.toggleFavorite(playing.id)}
+            />
+          )}
+        </div>
+        <div className="transport">
+          <div className="controls">
+            <ToolButton
+              name="shuffle"
+              label="随机播放"
+              active={p.order === "shuffle"}
+              size={15}
+              onClick={() =>
+                p.setOrder(p.order === "shuffle" ? "sequence" : "shuffle")
+              }
+            />
+            <ToolButton
+              name="prev"
+              label="上一首"
+              onClick={p.previous}
+              size={17}
+            />
+            <button
+              className="mainplay"
+              aria-label={p.status === "playing" ? "暂停" : "播放"}
+              onClick={play}
+              disabled={!playing}
+            >
+              <Icon
+                name={p.status === "playing" ? "pause" : "play"}
+                size={20}
+              />
+            </button>
+            <ToolButton name="next" label="下一首" onClick={p.next} size={17} />
+            <ToolButton
+              name="repeat"
+              label={orderLabel[p.order] + "，切换循环模式"}
+              active={p.order === "repeat-one" || p.order === "repeat-all"}
+              size={15}
+              onClick={() => {
+                const n =
+                  p.order === "repeat-all"
+                    ? "repeat-one"
+                    : p.order === "repeat-one"
+                      ? "sequence"
+                      : "repeat-all";
+                p.setOrder(n);
+                notify(orderLabel[n]);
+              }}
+            />
+          </div>
+          <div className="progress">
+            <time>{time(p.position)}</time>
+            <input
+              aria-label="播放进度"
+              type="range"
+              min={0}
+              max={Math.max(p.duration || playing?.duration || 0, 1)}
+              step=".1"
+              value={p.position}
+              disabled={!seekable}
+              style={
+                {
+                  "--fill":
+                    (100 * p.position) /
+                      (p.duration || playing?.duration || 1) +
+                    "%",
+                } as React.CSSProperties
+              }
+              onChange={(e) => p.seek(Number(e.target.value))}
+            />
+            <time>{time(p.duration || playing?.duration)}</time>
+          </div>
+        </div>
+        <div className="sidecontrols">
+          <ToolButton
+            name={p.volume ? "vol" : "mute"}
+            label={
+              !appAudio ? "等待可播放的音频" : p.volume ? "静音" : "开启声音"
+            }
+            disabled={!appAudio}
+            onClick={() => p.setVolume(p.volume ? 0 : 0.7)}
+            size={17}
+          />
+          <input
+            disabled={!appAudio}
+            title={appAudio ? "音量" : "等待可播放的音频"}
+            className="volslider"
+            aria-label="音量"
+            type="range"
+            min="0"
+            max="1"
+            step=".01"
+            value={p.volume}
+            style={{ "--fill": p.volume * 100 + "%" } as React.CSSProperties}
+            onChange={(e) => p.setVolume(Number(e.target.value))}
+          />
+          <i />
+          <ToolButton
+            name="queue"
+            active={showQueue}
+            label="播放队列"
+            onClick={() => setQueuePanel(!showQueue)}
+          />
+          <ToolButton
+            name="lyrics"
+            label="歌词与沉浸播放"
+            disabled={!playing}
+            onClick={() => setStage(true)}
+          />
+        </div>
+      </footer>
+      {(statusLine || message) && (
+        <div
+          className={"notice " + (statusLine && !message ? "persistent" : "")}
+          role="status"
+        >
+          {message || statusLine}
+          {!message &&
+            p.providerStatus === "preview" &&
+            p.previewConsentRequired && (
+              <button onClick={p.listenPreview}>试听</button>
+            )}
+          {statusLine &&
+            !message &&
+            (p.error ||
+              p.providerStatus === "preview" ||
+              p.providerStatus === "unverified-end") && (
+              <button onClick={p.next}>跳过</button>
+            )}
+        </div>
+      )}
+      {stage && playing && (
+        <Stage
+          key={playing.id}
+          p={p}
+          track={p.current || playing}
+          theme={theme}
+          appearance={() => setDialog("theme")}
+          toggleTranslation={() => updateTheme(t => ({ ...t, translatedLyrics: !t.translatedLyrics }))}
+          seekable={seekable}
+          close={() => setStage(false)}
+          lyrics={() => lyrics(p.current || playing)}
+          play={play}
+        />
+      )}
+      {dialog === "add" && (
+        <AddMusic
+          player={p}
+          onClose={close}
+          onLocal={() => importFiles()}
+          onTracks={onboard}
+          onBookmark={(b) => {
+            setBookmarks((prev) => [...prev.filter((x) => x.url !== b.url), b]);
+            change(b.origin);
+            notify("已保存平台歌单链接");
+          }}
+        />
+      )}
+      {dialog === "theme" && (
+        <Preferences
+          theme={theme}
+          onTheme={updateTheme}
+          onClose={close}
+          notify={notify}
+        />
+      )}
+      {dialog === "verify" && <Verification onClose={close} />}
+      {dialog === "track" && rowAction && (
+        <Modal title={rowAction.title} onClose={close}>
+          <div className="detail-head">
+            <Cover track={rowAction} size="medium" />
+            <div>
+              <strong>{rowAction.artist}</strong>
+              <small>
+                {originLabel[rowAction.origin]}
+                {rowAction.localFileId ? " · 关联本地录音" : ""}
+              </small>
+            </div>
+          </div>
+          <div className="menu-actions">
+            <button
+              onClick={() => {
+                p.toggleFavorite(rowAction.id);
+                close();
+              }}
+            >
+              <Icon name="heart" />
+              {p.favorites.includes(rowAction.id) ? "取消收藏" : "加入我的收藏"}
+            </button>
+            <button
+              onClick={() => {
+                p.enqueue(rowAction);
+                notify("已加入播放队列");
+                close();
+              }}
+            >
+              <Icon name="queue" />
+              加入播放队列
+            </button>
+            <button onClick={() => setDialog("assign")}>
+              <Icon name="playlist" />
+              加入歌单
+            </button>
+            <button
+              onClick={() => {
+                lyrics(rowAction);
+                close();
+              }}
+            >
+              <Icon name="lyrics" />
+              导入同步歌词
+            </button>
+            {(rowAction.origin === "qq" || rowAction.origin === "netease") && (
+              <>
+                <button onClick={() => void importFiles(rowAction)}>
+                  <Icon name="folder" />
+                  关联本机的同一录音
+                </button>
+                {rowAction.localFileId && (
+                  <button
+                    onClick={() => {
+                      p.bindLocalFile(rowAction.id, null);
+                      close();
+                    }}
+                  >
+                    解除本地关联
+                  </button>
+                )}
+              </>
+            )}
+            {playlist && (
+              <>
+                <button
+                  disabled={playlist.trackIds[0] === rowAction.id}
+                  onClick={() => {
+                    p.reorderPlaylist(playlist.id, rowAction.id, -1);
+                    close();
+                  }}
+                >
+                  <Icon name="up" />
+                  在歌单中上移
+                </button>
+                <button
+                  disabled={playlist.trackIds.at(-1) === rowAction.id}
+                  onClick={() => {
+                    p.reorderPlaylist(playlist.id, rowAction.id, 1);
+                    close();
+                  }}
+                >
+                  <Icon name="down" />
+                  在歌单中下移
+                </button>
+              </>
+            )}
+            {playlist && (
+              <button
+                onClick={() => {
+                  p.removeFromPlaylist(playlist.id, [rowAction.id]);
+                  close();
+                }}
+              >
+                <Icon name="trash" />
+                从此歌单移除
+              </button>
+            )}
+            <button
+              className="danger"
+              onClick={() => {
+                const t = rowAction;
+                setDialog("");
+                ask({
+                  title: "从曲库移除？",
+                  body:
+                    "「" +
+                    t.title +
+                    "」将从曲库、队列和歌单中移除，磁盘文件会保留。",
+                  action: () => p.removeTrack(t.id),
+                });
+              }}
+            >
+              <Icon name="trash" />
+              从曲库移除
+            </button>
+          </div>
+        </Modal>
+      )}
+      {dialog === "assign" && rowAction && (
+        <Modal title="加入歌单" onClose={close}>
+          <div className="menu-actions">
+            {p.playlists.map((pl) => (
+              <button
+                key={pl.id}
+                onClick={() => {
+                  p.addToPlaylist(pl.id, [rowAction.id]);
+                  notify("已加入「" + pl.name + "」");
+                  close();
+                }}
+              >
+                <Icon name="playlist" />
+                {pl.name}
+              </button>
+            ))}
+            <button onClick={() => create(rowAction)}>
+              <Icon name="add" />
+              新建歌单
+            </button>
+          </div>
+        </Modal>
+      )}
+      {dialog === "name" && (
+        <Modal
+          title={nameMode === "rename" ? "重命名歌单" : "新建歌单"}
+          onClose={close}
+        >
+          <form onSubmit={submitName}>
+            <label>
+              歌单名称
+              <input
+                data-autofocus
+                maxLength={70}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="给歌单起个名字"
+              />
+            </label>
+            <footer>
+              <button type="button" className="quiet" onClick={close}>
+                取消
+              </button>
+              <button className="primary" disabled={!name.trim()}>
+                保存
+              </button>
+            </footer>
+          </form>
+        </Modal>
+      )}
+      {dialog === "manage" && playlist && (
+        <Modal title="管理歌单" onClose={close}>
+          <div className="menu-actions">
+            <button
+              onClick={() => {
+                setNameMode("rename");
+                setName(playlist.name);
+                setDialog("name");
+              }}
+            >
+              重命名歌单
+            </button>
+            <button
+              className="danger"
+              onClick={() => {
+                setDialog("");
+                ask({
+                  title: "删除这张歌单？",
+                  body: "「" + playlist.name + "」中的曲目仍保留在曲库。",
+                  action: () => {
+                    p.deletePlaylist(playlist.id);
+                    change("library");
+                  },
+                });
+              }}
+            >
+              删除歌单
+            </button>
+          </div>
+        </Modal>
+      )}
+      {confirm && (
+        <Modal title={confirm.title} onClose={close}>
+          <p>{confirm.body}</p>
+          <footer>
+            <button className="quiet" onClick={close}>
+              取消
+            </button>
+            <button
+              className="primary"
+              onClick={() => {
+                confirm.action();
+                close();
+              }}
+            >
+              确认移除
+            </button>
+          </footer>
+        </Modal>
+      )}
+      <input
+        type="file"
+        accept=".lrc,text/plain"
+        hidden
+        ref={lrcRef}
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          const subject = lrcTarget.current;
+          const el = e.target;
+          if (!file || !subject) return;
+          try {
+            if (file.size > 2e6) throw Error("歌词文件太大");
+            const lines = parseLrc(await file.text());
+            if (!lines.length) throw Error("未找到带时间戳的 LRC 歌词");
+            p.addTracks([{ ...subject, lyrics: lines }]);
+            notify("已导入 " + lines.length + " 行同步歌词");
+          } catch (err) {
+            notify(cleanError(err));
+          }
+          el.value = "";
+        }}
+      />
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
