@@ -12,7 +12,8 @@ function officialMedia(provider, url) {
   } catch { return false; }
 }
 
-function createStreams(fetchFor, resolvers = { qq: resolveQQAudio, netease: resolveNeteaseAudio }) {
+function createStreams(fetchFor, overrides = {}) {
+  const resolvers = {qq:resolveQQAudio, netease:resolveNeteaseAudio, ...overrides};
   const grants = new Map();
   let current;
   async function resolve(input) {
@@ -38,7 +39,8 @@ function createStreams(fetchFor, resolvers = { qq: resolveQQAudio, netease: reso
       const now = Date.now();
       for (const [key,item] of grants) if (item.expires <= now) grants.delete(key);
       while (grants.size >= 12) grants.delete(grants.keys().next().value);
-      grants.set(id,{url:result.url,provider,expires:now+2*60*60*1000});
+      const mediaType = result.codec === 'FLAC' ? 'audio/flac' : result.codec === 'MP3' ? 'audio/mpeg' : undefined;
+      grants.set(id,{url:result.url,provider,mediaType,expires:now+2*60*60*1000});
       return {status:result.status, url:'qystream://track/'+id, duration:result.duration, bitrate:result.bitrate,
         codec:result.codec, message:result.message, rendition:result.rendition, nominalBitrate:result.nominalBitrate};
     } catch { return {status:'unavailable',message:'平台音频暂时无法读取。'}; }
@@ -83,6 +85,7 @@ function createStreams(fetchFor, resolvers = { qq: resolveQQAudio, netease: reso
           const value = response.headers.get(key);
           if (value) out.set(key,value);
         }
+        if (grant.mediaType) out.set('Content-Type',grant.mediaType);
         return new Response(request.method === 'HEAD' ? null : response.body, {status:response.status,headers:out});
       }
     } catch { /* The player handles aborted ranges and upstream errors. */ }

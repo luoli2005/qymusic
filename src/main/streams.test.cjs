@@ -2,6 +2,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {createStreams} = require('./streams.cjs');
 const allowed = 'https://media.music.126.net/example.mp3';
+test('the audio element receives the verified FLAC format even when the CDN declares MP3', async () => {
+  const streams=createStreams(()=>async()=>new Response(new Uint8Array([102,76,97,67]),{
+    status:206,headers:{'Content-Type':'audio/mpeg','Content-Range':'bytes 0-3/13127781'}
+  }),{qq:async()=>({status:'full',url:'https://stream.qqmusic.qq.com/track',codec:'FLAC'})});
+  const grant=await streams.resolve({provider:'qq',id:'track',quality:'lossless'});
+  const media=await streams.serve(new Request(grant.url,{headers:{Range:'bytes=0-3'}}));
+  assert.equal(media.headers.get('Content-Type'),'audio/flac');
+  assert.equal(media.headers.get('Content-Range'),'bytes 0-3/13127781');
+  streams.close();
+});
 test('only supported QQ quality preferences reach a provider, and the grant reports the measured tier',async()=>{
   const prefs=[];
   const resolver=async track=>{

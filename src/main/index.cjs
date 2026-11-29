@@ -9,6 +9,7 @@ const { readTrackTags } = require('./metadata.cjs');
 const { registerProviderHandlers } = require('./providers.cjs');
 const { registerLibraryHandlers } = require('./sync-library.cjs');
 const { createStreams } = require('./streams.cjs');
+const { resolveQQAudio } = require('./audio-qq.cjs');
 const { getTrackArtwork } = require('./artwork.cjs');
 const { getPlatformLyrics } = require('./lyrics.cjs');
 const { createQQEngine } = require('./qq-engine.cjs');
@@ -148,7 +149,10 @@ app.whenReady().then(() => {
   protocol.handle('qyapp', serveApp);
   protocol.handle('qymedia', (request) => serveMedia(request, library));
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
-  const streams = createStreams(provider => (url, options) => session.fromPartition('persist:qymusic-provider-' + provider).fetch(url, options));
+  const providerSession = provider => session.fromPartition('persist:qymusic-provider-' + provider);
+  const streams = createStreams(provider => (url, options) => providerSession(provider).fetch(url, options), {
+    qq:(track,fetchPage) => resolveQQAudio(track,fetchPage,providerSession('qq').cookies),
+  });
   protocol.handle('qystream', streams.serve);
   localIPC.handle(channels.musicResolveAudio, (_event, input) => streams.resolve(input));
   localIPC.handle(channels.musicArtwork, (_event, input) => getTrackArtwork(input, (url, options) => net.fetch(url, options)));

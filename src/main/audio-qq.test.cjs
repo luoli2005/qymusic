@@ -49,6 +49,87 @@ test('QQ labels a platform grant as complete only after matching the actual enco
   assert.equal((await resolveQQAudio({id},f.fetchPage)).status,'unavailable');
 });
 
+test('a QQ-issued HTTP CDN base is upgraded to HTTPS without changing the relative grant',async()=>{
+  const issuedPath='assets/song.flac?grant=fake-test-grant';
+  const f=fixture({purl:issuedPath},{sip:['http://aqqmusic.tc.qq.com/']});
+  const result=await resolveQQAudio({id,duration:3},f.fetchPage);
+  assert.equal(result.status,'full');
+  assert.equal(f.calls[1].url,'https://aqqmusic.tc.qq.com/'+issuedPath);
+  assert.equal(f.calls[1].options.credentials,'omit');
+  for (const bad of ['http://outside.invalid/','http://user@aqqmusic.tc.qq.com/','http://aqqmusic.tc.qq.com:8080/']) {
+    const untrusted=fixture({purl:issuedPath},{sip:[bad]});
+    assert.equal((await resolveQQAudio({id,duration:3},untrusted.fetchPage)).status,'unavailable');
+    assert.equal(untrusted.calls.length,1);
+  }
+});
+
+test('a temporary CDN failure uses another issued mirror of the same grant, while previews and denial are respected',async()=>{
+  const mirrors=['http://aqqmusic.tc.qq.com/', 'https://aqqmusic.tc.qq.com/', base];
+  const first='https://aqqmusic.tc.qq.com/issued', second=base+'issued';
+  for (const [code,clip,status] of [[503,'','full'],[503,first,'preview'],[403,'','unavailable']]) {
+    const f=fixture({opi30surl:clip},{sip:mirrors});
+    const attempted=[];
+    const fetchPage=async(url,options)=>{
+      if (options.method!=='POST') {
+        attempted.push(url);
+        assert.equal(options.credentials,'omit');
+        if (url===first) return new Response(null,{status:code});
+      }
+      return f.fetchPage(url,options);
+    };
+    const source=await resolveQQAudio({id,duration:3},fetchPage);
+    assert.equal(source.status,status);
+    assert.deepEqual(attempted,code===403 ? [first] : [first,second]);
+    if (code!==403) assert.equal(source.url,second);
+  }
+});
+
+test('QQ uses only its own grant-scoped login for the first-party RPC and rechecks it after logout',async()=>{
+  const f = fixture();
+  const entries = new Map([['uin','o00012345'],['qqmusic_key','test-session']]);
+  const reads = new Set();
+  const cookies = {async get({url,name}) {
+    assert.equal(url,'https://u.y.qq.com/cgi-bin/musicu.fcg');
+    reads.add(name);
+    return entries.has(name) ? [{value:entries.get(name)}] : [];
+  }};
+  const result = await resolveQQAudio({id,duration:3},f.fetchPage,cookies);
+  assert.equal(result.status,'full');
+  const rpc = f.calls[0];
+  assert.equal(rpc.url,'https://u.y.qq.com/cgi-bin/musicu.fcg');
+  assert.equal(rpc.options.redirect,'error');
+  assert.equal(rpc.options.credentials,'include');
+  assert.equal(new Headers(rpc.options.headers).has('cookie'),false);
+  const {comm,request} = JSON.parse(rpc.options.body);
+  assert.equal(comm.authst,'test-session');
+  assert.equal(comm.uin,'12345');
+  assert.equal(request.param.uin,'12345');
+  assert.equal(request.param.loginflag,1);
+  assert.match(request.param.guid,/^[0-9]{8}$/);
+  assert.deepEqual(request.param.songmid,[id]);
+  assert.equal(f.calls[1].options.credentials,'omit');
+  assert.equal(JSON.stringify([f.calls[1],result]).includes('test-session'),false);
+
+  entries.clear();
+  await resolveQQAudio({id,duration:3},f.fetchPage,cookies);
+  const loggedOut = JSON.parse(f.calls[2].options.body);
+  assert.equal(loggedOut.comm,undefined);
+  assert.equal(loggedOut.request.param.loginflag,undefined);
+  assert.ok(Array.from(reads).every(name=>['uin','qm_keyst','qqmusic_key','music_key','wxskey','login_type'].includes(name)));
+});
+
+test('a WeChat login uses its own account, and stale or incomplete sessions cannot yield a grant',async()=>{
+  for (const [key,wxuin,expectedUin] of [['test-key','00111','111'],['test-key','x1y1',undefined],[undefined,'00111',undefined]]) {
+    const values = {login_type:'2',uin:'222',wxuin,wxskey:key};
+    const cookies = {async get({name}) {return values[name] ? [{value:values[name]}] : [];}};
+    const f = fixture({}, {retcode:405});
+    const result = await resolveQQAudio({id,duration:3},f.fetchPage,cookies);
+    assert.equal(result.status,'unavailable');
+    assert.equal(f.calls.length,1);
+    assert.equal(JSON.parse(f.calls[0].options.body).comm?.uin,expectedUin);
+  }
+});
+
 test('QQ preserves explicit previews, even when the preview duration happens to match the expected duration',async()=>{
   const f=fixture({opi30surl:'issued'});
   const preview=await resolveQQAudio({id,duration:3},f.fetchPage);
