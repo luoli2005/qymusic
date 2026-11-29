@@ -10,7 +10,7 @@
   "packageManager": "pnpm@10.34.9",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "start": "pnpm build && electron-forge start",
+    "start": "pnpm build && electron .",
     "build": "pnpm typecheck && node scripts/build-main.mjs && vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test src/main/*.test.cjs src/renderer/player/*.test.mjs",
