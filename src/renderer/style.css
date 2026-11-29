@@ -1538,3 +1538,14 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .load-tracks { display: flex; margin: 14px auto; }
 
 .playing-meta .audio-quality { color: var(--accent); font-size: .7em; margin-top: 2px; }
+.quality-control {
+  padding: 4px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.quality-control:hover { color: var(--text); background: var(--raised); }
+.quality-hint, .quality-current p { font-size: 0.85em; margin-top: 6px; }
+.quality-current { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 18px; }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PlayerController } from './controller.ts';
+import { describeQQQuality } from './quality.ts';
 
 class MemoryAudio extends EventTarget {
   src = '';
@@ -376,6 +377,81 @@ function directProvider(resolvePlatformAudio) {
   };
 }
 const directFull = { status: 'full', url: 'qystream://track/grant', duration: 40, bitrate: 318900, codec: 'MP3' };
+
+test('QQ quality persists for the next QQ request without restarting playback or changing the active preference', async () => {
+  const requests = [];
+  const provider = directProvider(async input => {
+    requests.push(input);
+    return { ...directFull, rendition: '320', nominalBitrate: 320000 };
+  });
+  const { player, view, media, storage } = setup({ provider });
+  player.playTrack(qqSong, [qqSong, online]);
+  await settled();
+  assert.equal(requests[0].quality, 'auto');
+  player.setQQQualityPreference('lossless');
+  assert.equal(view().requestedQQQuality, 'auto');
+  assert.equal(requests.length, 1);
+  assert.equal(media[0].paused, false);
+  const restored = new PlayerController({ storage }).getSnapshot();
+  assert.equal(restored.qqQualityPreference, 'lossless');
+  assert.equal(restored.rendition, null);
+  assert.equal(restored.nominalBitrate, null);
+  for (const saved of [undefined, 'unrecognised']) {
+    const read = () => JSON.stringify({ ...JSON.parse(storage.read()), qqQualityPreference: saved });
+    const legacy = new PlayerController({ storage: { read, write() {} } }).getSnapshot();
+    assert.equal(legacy.qqQualityPreference, 'auto');
+    assert.deepEqual(legacy.queue.map(song => song.id), [qqSong.id, online.id]);
+  }
+  player.next();
+  await settled();
+  assert.equal(view().requestedQQQuality, null);
+  assert.ok(!Object.hasOwn(requests[1], 'quality'));
+  player.playTrack(qqSong);
+  await settled();
+  assert.equal(requests[2].quality, 'lossless');
+  assert.equal(view().requestedQQQuality, 'lossless');
+  assert.equal(describeQQQuality(view()).verdict, '已回退到 320 kbps');
+});
+
+test('QQ fallback reports the verified tier separately from the average rate and ignores stale and missing observations', async () => {
+  const { player, view, emit } = qqPlayer();
+  player.setQQQualityPreference('320');
+  player.playTrack(qqSong);
+  player.setQQQualityPreference('lossless');
+  await settled();
+  assert.equal(view().requestedQQQuality, '320');
+  emit('playing', { codec: 'AAC', bitrate: 97650 });
+  assert.deepEqual(describeQQQuality(view()), { format: 'AAC · 平均约 98 kbps', verdict: '实播档位待核实' });
+  emit('playing', { rendition: 'lossless', sessionId: 'prior-session' });
+  assert.equal(view().rendition, null);
+  emit('playing', { codec: 'AAC', bitrate: 97650, rendition: 'other', nominalBitrate: 96000 });
+  emit('playing', { position: 5 });
+  assert.deepEqual(describeQQQuality(view()), { format: 'AAC · 96 kbps 档 · 平均约 98 kbps', verdict: '已回退，未达到本次首选音质' });
+  emit('playing', { bitrate: 320000, codec: 'MP3' });
+  assert.equal(view().nominalBitrate, null);
+  assert.equal(view().rendition, null);
+  assert.equal(describeQQQuality(view()).verdict, '实播档位待核实');
+  emit('playing', { bitrate: 830000, codec: 'FLAC', rendition: 'lossless' });
+  assert.equal(describeQQQuality(view()).verdict, '已播放无损音源');
+});
+
+test('an ambiguous QQ quality snapshot retracts an earlier tier even while paused at the same position', async () => {
+  const { player, view, emit } = qqPlayer();
+  player.setQQQualityPreference('lossless');
+  player.playTrack(qqSong);
+  await settled();
+  const confirmed = { qualitySnapshot: true, position: 6, codec: 'AAC', bitrate: 97650, nominalBitrate: 96000, rendition: 'other' };
+  emit('playing', confirmed);
+  assert.match(describeQQQuality(view()).format, /96 kbps 档/);
+  emit('playing', { position: 6 });
+  assert.equal(view().nominalBitrate, 96000);
+  player.pause();
+  emit('paused', { qualitySnapshot: true, position: 6, codec: 'AAC' });
+  assert.deepEqual([view().codec, view().bitrate, view().nominalBitrate, view().rendition], ['AAC', null, null, null]);
+  emit('paused', { qualitySnapshot: true, position: 6 });
+  assert.equal(view().codec, null);
+  assert.deepEqual(describeQQQuality(view()), { format: '', verdict: '实播档位待核实' });
+});
 
 test('platform streams use in-app audio, transient measured quality, and the existing queue controls', async () => {
   const calls = [];

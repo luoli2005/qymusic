@@ -17,7 +17,7 @@
 | 内容 | 如何验证 |
 | --- | --- |
 | 网易云音乐 | 拾频使用当前登录会话请求所选录音，拿到音源后在应用内播放。Apple Silicon 实测覆盖 MP3 320 kbps、FLAC 和曲终自动切歌。能否取得整曲及其音质取决于曲目和账号。 |
-| QQ 音乐 | 拾频读取账号歌单，并尝试通过当前会话取得音源或由应用内的 QQ 官方引擎播放。整曲、试听和不可用分别显示。引擎未提供可确认的编码或码率时，界面显示音质未知。 |
+| QQ 音乐 | 在底栏点「QQ 音质」，可选自动、优先 320 kbps 或优先无损。设置保存在本机，下次开始播放 QQ 曲目时生效。每次播放都使用当前账号会话。 |
 | 本机文件 | 集成播放器读取所选文件。支持 MP3、FLAC、M4A、AAC、WAV、OGG、Opus 和 WebM，实际可解码格式取决于当前桌面运行时。 |
 | 双来源队列 | 曲终、来源和试听状态可在「播放记录」中检查。已在 Apple Silicon Mac 用登录账号的歌单验证双向自然切歌，公开验证进展见 [Mac 播放验收 issue](https://github.com/luoli2005/qymusic/issues/1)。 |
 
@@ -30,6 +30,12 @@ Apple Silicon Mac 的一次登录账号实测中，点击一次播放后，三�
 | 3 | 网易云音乐 | 37.709 秒 | FLAC，约 511 kbps |
 
 这些数值对应这一次的三首录音。平台实际授权、设备和录音版本都会影响可取得的音质。Windows 账号整曲播放、双向切歌和音质仍待实机验证。
+
+**QQ 首选音质如何生效？** 选择无损后，拾频按该录音在 QQ 曲库列出的 FLAC、320 kbps MP3、平台默认音源依次申请。选择 320 时从 MP3 档开始。若 QQ 对整次直连请求返回错误，拾频转由应用内的 QQ 官方播放器取流。这个播放器自行选择音质。
+
+「QQ 音质」同时显示本次首选和实际音质。编码、完整媒体的字节数、曲库档位和播放时长可用来核对返回的版本。「AAC · 96 kbps 档 · 平均约 98 kbps」表示曲库把该文件列入 AAC 96 档，平均值按此次取得的文件大小和时长计算。证据不足时会显示档位待核实。
+
+0.3.1 在 Apple Silicon Mac 上用已登录账号歌单中的两首会员录音测试了三个首选档位。两首曲目的目录均有 MP3 320 和 FLAC。六次直连请求的 HTTP 状态均为 200，QQ 在响应内返回业务码 405，未签发播放地址。QQ 官方播放器随后均在拾频内播出了 AAC 96 档。第一首自然播完 98.149 秒，平均 97.83 kbps。第二首验证到开播后第 4 秒，音频总大小按曲库时长 240 秒折算约 98.45 kbps。此次实测尚未取得 QQ 的 320 kbps 或无损音源。
 
 曲库、歌单及本地文件选择保存在本机 SQLite。平台登录会话由 Electron 在各自独立的持久化会话中管理。分享链接、歌曲和歌单使用稳定的来源标识，临时音频地址只供当次播放。平台曲目、歌词和专辑封面按需从相应平台读取。
 
@@ -60,7 +66,7 @@ pnpm package:mac
 
 拾频在产品设计与交互思路上参考了 [Folia](https://github.com/chthollyphile/folia-major) 和 [Mineradio](https://github.com/XxHuberrr/Mineradio-paused)。拾频的曲库、队列、同步适配器、桌面桥接和歌词界面在本仓库独立实现。
 
-- **Folia** 按来源组织播放能力，并通过不同排版与动效组织全屏歌词。拾频借鉴了按来源读取歌单、区分整曲与试听，以及将歌词布局作为外观设置的思路。[QQ 歌单分页](https://github.com/chthollyphile/folia-major/blob/a82d000d077e4731427bff895db5dc6b3c3c8c7b/sources/qq/core/qqProvider.ts#L810-L833) · [歌词主题预览](https://github.com/chthollyphile/folia-major/blob/a82d000d077e4731427bff895db5dc6b3c3c8c7b/README.md#L69-L122)
-- **Mineradio** 将歌词、封面和随音乐变化的画面组合为沉浸播放视图。拾频借鉴了独立歌词舞台、可调布局和本地自定义歌词的交互，提供自行设计的三种歌词背景。[歌词舞台与视觉控制](https://github.com/XxHuberrr/Mineradio-paused/blob/649c787d22fd283b5431899eca3ee6a509319247/README.md#L96-L104)
+- **Folia** 按来源组织播放能力，并通过不同排版与动效组织全屏歌词。拾频借鉴了按来源读取歌单、区分整曲与试听，以及将歌词布局作为外观设置的思路。Folia 的 QQ 高品质从 320 降至 128，无损从 FLAC 降至 320、128。[QQ 档位](https://github.com/chthollyphile/folia-major/blob/a82d000d077e4731427bff895db5dc6b3c3c8c7b/sources/qq/core/qqProvider.ts#L58-L84) · [QQ 歌单分页](https://github.com/chthollyphile/folia-major/blob/a82d000d077e4731427bff895db5dc6b3c3c8c7b/sources/qq/core/qqProvider.ts#L810-L833) · [歌词主题预览](https://github.com/chthollyphile/folia-major/blob/a82d000d077e4731427bff895db5dc6b3c3c8c7b/README.md#L69-L122) · [AGPL-3.0](https://github.com/chthollyphile/folia-major/blob/a82d000d077e4731427bff895db5dc6b3c3c8c7b/LICENSE)
+- **Mineradio** 将歌词、封面和随音乐变化的画面组合为沉浸播放视图。拾频借鉴了独立歌词舞台、可调布局和本地自定义歌词的交互。Mineradio 从所选音质向下尝试，并分别记录所选档位与可用音源。[QQ 档位](https://github.com/XxHuberrr/Mineradio-paused/blob/649c787d22fd283b5431899eca3ee6a509319247/server.js#L1228-L1249) · [播放结果](https://github.com/XxHuberrr/Mineradio-paused/blob/649c787d22fd283b5431899eca3ee6a509319247/server.js#L3663-L3704) · [歌词舞台与视觉控制](https://github.com/XxHuberrr/Mineradio-paused/blob/649c787d22fd283b5431899eca3ee6a509319247/README.md#L96-L104) · [GPL-3.0](https://github.com/XxHuberrr/Mineradio-paused/blob/649c787d22fd283b5431899eca3ee6a509319247/LICENSE)
 
 仓库内演示器乐由项目合成，演示封面由项目生成，美术图标由项目绘制。参考项目的源码与素材遵循各自仓库所列许可。

@@ -2,6 +2,7 @@ import { getStorage, initialState, orders, restore, serialize, validTime, type P
 import type { PlaybackOrder, PlayerState, Playlist, PlaylistSource, Track, TrackResolver } from '../../shared/media';
 import { getPageBridge, getProviderBridge, type PlatformAudioResult, type ProviderBridge, type ProviderPageBridge, type ProviderEvent, type ProviderSession, type QQEngineBridge } from './provider.ts';
 import { PlaybackEvidence, type Trigger } from './evidence.ts';
+import { isQQQualityPreference, type QQQualityPreference, type QQRendition } from '../../shared/playback.ts';
 
 interface Options {
   storage?: PlayerStorage;
@@ -32,12 +33,14 @@ function defaultResolver(track: Track): string {
   return track.url;
 }
 
-const noOutput = { playbackMethod: null, bitrate: null, codec: null } as const;
+const noOutput = { playbackMethod: null, bitrate: null, codec: null, rendition: null, nominalBitrate: null, requestedQQQuality: null } as const;
 
-function quality(source: { bitrate?: number; codec?: string }) {
+function quality(source: { bitrate?: number; codec?: string; rendition?: QQRendition; nominalBitrate?: number }) {
   return {
     bitrate: validTime(source.bitrate) && source.bitrate > 0 ? source.bitrate : null,
     codec: typeof source.codec === 'string' && source.codec.trim() ? source.codec.trim() : null,
+    rendition: source.rendition === '320' || source.rendition === 'lossless' || source.rendition === 'other' ? source.rendition : null,
+    nominalBitrate: validTime(source.nominalBitrate) && source.nominalBitrate > 0 ? source.nominalBitrate : null,
   };
 }
 
@@ -205,7 +208,8 @@ export class PlayerController {
     this.pendingSeek = position > 0 ? position : null;
     const localFile = track.localFileId ? this.state.library.find(t => t.id === track.localFileId && t.origin === 'local') : undefined;
     const recording = localFile ?? track;
-    this.update({ ...noOutput, current: track, position, duration: recording.duration ?? 0, status: 'loading', error: null,
+    const requestedQQQuality = recording.origin === 'qq' && this.resolvePlatformAudio ? this.state.qqQualityPreference : null;
+    this.update({ ...noOutput, requestedQQQuality, current: track, position, duration: recording.duration ?? 0, status: 'loading', error: null,
       actualOrigin: null, providerStatus: 'none', sourceVerified: false, previewConsentRequired: false, providerControlNotice: null }, true);
     const failed = (e: unknown) => {
       if (this.sourceRequest === request) this.fail(e instanceof Error ? e.message : '无法载入音频。');
@@ -216,7 +220,8 @@ export class PlayerController {
       if ((recording.origin === 'qq' || recording.origin === 'netease') && this.resolvePlatformAudio) {
         const id = platformSongId(track);
         if (!id) throw new Error('缺少平台歌曲编号，请从原平台重新导入这首歌。');
-        void this.resolvePlatformAudio({ provider: recording.origin, id, duration: track.duration })
+        void this.resolvePlatformAudio({ provider: recording.origin, id, duration: track.duration,
+          ...(requestedQQQuality && { quality: requestedQQQuality }) })
           .catch((error: unknown) => {
             if (recording.origin === 'qq' && this.qqEngine) return { status: 'unavailable' } as PlatformAudioResult;
             throw error;
@@ -287,7 +292,7 @@ export class PlayerController {
       revisions: { transport: 0, volume: 0, seek: 0 } };
     const volume = this.state.volume;
     this.qqSession = session;
-    this.update({ ...noOutput, playbackMethod: 'qq-engine', providerStatus: 'awaiting' });
+    this.update({ playbackMethod: 'qq-engine', providerStatus: 'awaiting' });
     const result = await this.qqEngine!.openQQEngine({ trackId: track.id, id, sessionId: session.sessionId, duration: track.duration, volume });
     if (this.qqSession !== session) return;
     if (result.status !== 'full' && result.status !== 'preview' && result.status !== 'streaming') throw new Error(result.message || 'QQ 音乐没有提供这首歌的应用内播放权限。');
@@ -340,9 +345,19 @@ export class PlayerController {
     if (validTime(event.position)) patch.position = event.position;
     if ((!session.rangeUnknown || event.preview || event.fullVerified) && validTime(event.duration) && event.duration > 0) patch.duration = event.duration;
     const observed = quality(event);
-    if (observed.codec) patch.codec = observed.codec;
-    if (observed.bitrate) patch.bitrate = observed.bitrate;
-    else if (observed.codec && observed.codec !== this.state.codec) patch.bitrate = null;
+    if (event.qualitySnapshot === true) {
+      Object.assign(patch, observed);
+    } else {
+      if (observed.codec) patch.codec = observed.codec;
+      if (observed.bitrate) patch.bitrate = observed.bitrate;
+      else if (observed.codec && observed.codec !== this.state.codec) patch.bitrate = null;
+      const formatChanged = (observed.codec && observed.codec !== this.state.codec)
+        || (observed.bitrate && observed.bitrate !== this.state.bitrate)
+        || (observed.rendition && observed.rendition !== this.state.rendition)
+        || (observed.nominalBitrate && observed.nominalBitrate !== this.state.nominalBitrate);
+      if (observed.rendition || formatChanged) patch.rendition = observed.rendition;
+      if (observed.nominalBitrate || formatChanged) patch.nominalBitrate = observed.nominalBitrate;
+    }
     if (!session.preview && (event.preview || (!session.rangeUnknown && shorterThanCatalogue(event.duration, current.duration)))) {
       session.preview = true;
       session.rangeUnknown = false;
@@ -361,9 +376,7 @@ export class PlayerController {
       if (Date.now() - this.savedAt > 15000) this.save();
     } else if (event.state === 'paused') {
       if (this.wantsPlayback && !session.started) return;
-      if (this.state.status === 'paused' && (patch.position ?? this.state.position) === this.state.position
-        && (patch.duration ?? this.state.duration) === this.state.duration && (patch.codec ?? this.state.codec) === this.state.codec
-        && (patch.bitrate === undefined || patch.bitrate === this.state.bitrate)) return;
+      if (this.state.status === 'paused' && (Object.keys(patch) as (keyof PlayerState)[]).every(key => patch[key] === this.state[key])) return;
       session.started = false;
       this.wantsPlayback = false;
       this.verification.paused(event.position, session.rangeUnknown ? undefined : event.duration);
@@ -691,6 +704,12 @@ export class PlayerController {
     if (!orders.includes(order)) return;
     this.resetShuffle();
     this.update({ order }, true);
+  };
+
+  setQQQualityPreference = (preference: QQQualityPreference): void => {
+    if (isQQQualityPreference(preference) && preference !== this.state.qqQualityPreference) {
+      this.update({ qqQualityPreference: preference }, true);
+    }
   };
 
   private resetShuffle(): void {

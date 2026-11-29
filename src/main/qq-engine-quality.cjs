@@ -3,15 +3,21 @@
 const {readPrefix} = require('./audio-info.cjs');
 
 const sizes = {
-  size_24aac:'AAC', size_48aac:'AAC', size_96aac:'AAC', size_192aac:'AAC',
-  size_128mp3:'MP3', size_320mp3:'MP3', size_96ogg:'Ogg', size_192ogg:'Ogg',
-  size_flac:'FLAC', size_ape:'APE',
+  size_24aac:  {codec:'AAC', rendition:'other', nominalBitrate:24000},
+  size_48aac:  {codec:'AAC', rendition:'other', nominalBitrate:48000},
+  size_96aac:  {codec:'AAC', rendition:'other', nominalBitrate:96000},
+  size_192aac: {codec:'AAC', rendition:'other', nominalBitrate:192000},
+  size_128mp3: {codec:'MP3', rendition:'other', nominalBitrate:128000},
+  size_320mp3: {codec:'MP3', rendition:'320', nominalBitrate:320000},
+  size_96ogg:  {codec:'Ogg', rendition:'other', nominalBitrate:96000},
+  size_192ogg: {codec:'Ogg', rendition:'other', nominalBitrate:192000},
+  size_flac:   {codec:'FLAC', rendition:'lossless'},
+  size_ape:    {codec:'APE', rendition:'lossless'},
 };
 const hostAllowed = host => host === 'stream.qqmusic.qq.com' || host.endsWith('.stream.qqmusic.qq.com')
   || host === 'aqqmusic.tc.qq.com';
 
-// Read the public catalogue for the chosen recording. Only file sizes, encoding names and duration
-// enter the comparison. The official player owns all media requests and their authentication.
+// The track and its audio asset can have different MIDs.
 async function catalogueFiles(id, fetchPage, signal) {
   if (!/^[A-Za-z0-9]{1,64}$/.test(id)) return null;
   const response = await fetchPage('https://u.y.qq.com/cgi-bin/musicu.fcg', {
@@ -27,11 +33,21 @@ async function catalogueFiles(id, fetchPage, signal) {
   if (payload.code!==0 || payload.record?.code!==0 || track?.mid!==id ||
       !Number.isFinite(track.interval) || track.interval<=0) return null;
   const files=[];
-  for(const [key,codec] of Object.entries(sizes)){
+  for(const [key,format] of Object.entries(sizes)){
     const bytes=track.file?.[key];
-    if(Number.isSafeInteger(bytes)&&bytes>0) files.push({bytes,codec});
+    if(Number.isSafeInteger(bytes)&&bytes>0) files.push({bytes,...format});
   }
-  return {duration:track.interval,files,previewBytes:track.file?.size_try || 0};
+  const mediaMid=track.file?.media_mid;
+  return {duration:track.interval,files,previewBytes:track.file?.size_try || 0,
+    mediaMid:typeof mediaMid==='string' && /^[A-Za-z0-9]{1,64}$/.test(mediaMid) ? mediaMid : undefined};
+}
+
+// A direct grant can also be checked against the independently probed codec.
+function matchQQFile(catalog, bytes, codec) {
+  if (!catalog || !Number.isSafeInteger(bytes) || bytes<=0 || bytes===catalog.previewBytes) return undefined;
+  const name = codec === 'MPEG-4/AAC' ? 'AAC' : codec;
+  const matches=catalog.files.filter(file=>file.bytes===bytes && (!name || file.codec===name));
+  return matches.length===1 ? matches[0] : undefined;
 }
 
 function mediaBytes(response) {
@@ -74,12 +90,12 @@ function observeQQQuality(contents,{id,duration}){
       if(!catalog || Math.abs(catalog.duration-duration)>1.1)return {};
       const matches=catalog.files.filter(file=>received.has(file.bytes));
       if(matches.length!==1 || matches[0].bytes===catalog.previewBytes)return {};
-      const {bytes,codec}=matches[0];
+      const {bytes, ...format}=matches[0];
       const seconds=Number.isFinite(measuredDuration)&&Math.abs(measuredDuration-duration)<=1.1?measuredDuration:catalog.duration;
-      return {codec,bitrate:Math.round(bytes*8/seconds)};
+      return {...format,bitrate:Math.round(bytes*8/seconds)};
     },
     close(){stop.abort();debug.removeListener('message',listener);received.clear();},
   };
 }
 
-module.exports={observeQQQuality,mediaBytes,catalogueFiles};
+module.exports={observeQQQuality,mediaBytes,catalogueFiles,matchQQFile};

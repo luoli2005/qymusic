@@ -27,7 +27,9 @@ function createStreams(fetchFor, resolvers = { qq: resolveQQAudio, netease: reso
       ...options, signal: options.signal ? AbortSignal.any([options.signal,controller.signal]) : controller.signal
     });
     try {
-      const result = await resolvers[provider]({ id:input.id, duration:input.duration, signal:controller.signal }, fetchPage);
+      const track = { id:input.id, duration:input.duration, signal:controller.signal };
+      if (provider === 'qq' && ['320','lossless'].includes(input.quality)) track.quality = input.quality;
+      const result = await resolvers[provider](track, fetchPage);
       if (controller.signal.aborted) return { status:'unavailable', message:'已切换歌曲。' };
       if (!['full','preview'].includes(result.status) || !officialMedia(provider,result.url)) {
         return {status:'unavailable',message:result.message || '平台未提供可播放的音频。'};
@@ -38,7 +40,7 @@ function createStreams(fetchFor, resolvers = { qq: resolveQQAudio, netease: reso
       while (grants.size >= 12) grants.delete(grants.keys().next().value);
       grants.set(id,{url:result.url,provider,expires:now+2*60*60*1000});
       return {status:result.status, url:'qystream://track/'+id, duration:result.duration, bitrate:result.bitrate,
-        codec:result.codec, message:result.message};
+        codec:result.codec, message:result.message, rendition:result.rendition, nominalBitrate:result.nominalBitrate};
     } catch { return {status:'unavailable',message:'平台音频暂时无法读取。'}; }
     finally { if (current === controller) current = undefined; }
   }

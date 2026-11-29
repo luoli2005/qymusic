@@ -2,6 +2,22 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {createStreams} = require('./streams.cjs');
 const allowed = 'https://media.music.126.net/example.mp3';
+test('only supported QQ quality preferences reach a provider, and the grant reports the measured tier',async()=>{
+  const prefs=[];
+  const resolver=async track=>{
+    prefs.push(track.quality);
+    return {status:'full',url:'https://stream.qqmusic.qq.com/audio',rendition:'other',nominalBitrate:96000};
+  };
+  const streams=createStreams(()=>{}, {qq:resolver,netease:resolver});
+  for(const quality of ['320','lossless','unknown','auto']){
+    const result=await streams.resolve({provider:'qq',id:'track',quality});
+    assert.equal(result.rendition,'other');
+    assert.equal(result.nominalBitrate,96000);
+  }
+  await streams.resolve({provider:'netease',id:'123',quality:'320'});
+  assert.deepEqual(prefs,['320','lossless',undefined,undefined,undefined]);
+  streams.close();
+});
 test('a platform grant exposes only a local media handle and forwards byte ranges without cookies', async () => {
   const streams = createStreams(provider => async (url, options) => {
     assert.equal(provider, 'netease');

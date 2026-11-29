@@ -210,10 +210,12 @@ function readDecoderProperties(players, params) {
   }
 }
 
-function decoderQuality(players) {
+function decoderQuality(players, transfer = {}) {
   const active = [...players.values()].filter(p=>p.codec);
-  if (active.length !== 1 || active[0].video) return {};
+  if (active.length !== 1 || active[0].video) return transfer;
   const {codec,bitrate} = active[0];
+  if (transfer.codec === codec) return {codec,...(bitrate && {bitrate}),...transfer};
+  // An unrelated preloaded transfer must never label the currently decoded audio.
   return {codec,...(bitrate && {bitrate})};
 }
 
@@ -252,8 +254,8 @@ function createQQEngine({BrowserWindow,emit}) {
     if (ended || !snapshot) entry.win.webContents.setAudioMuted(true);
     emit({sessionId:entry.sessionId,trackId:entry.trackId,state:snapshot?.state || 'unavailable',
       position:snapshot?.position ?? 0,duration:snapshot?.duration ?? 0,preview:entry.status === 'preview',
-      observation:snapshot?.observation || 'web-audio',fullVerified:!!ended,
-      ...entry.quality?.snapshot(ended ? snapshot.duration : undefined),...decoderQuality(entry.players)});
+      observation:snapshot?.observation || 'web-audio',fullVerified:!!ended,qualitySnapshot:true,
+      ...decoderQuality(entry.players, entry.quality?.snapshot(ended ? snapshot.duration : undefined))});
   }
   async function tick(entry) {
     if (!isCurrent(entry) || entry.polling) return;
@@ -328,7 +330,7 @@ function createQQEngine({BrowserWindow,emit}) {
             if (Number.isFinite(input.volume)) await adjust(entry,'volume',input.volume);
             if (!isCurrent(entry)) break;
             entry.timer = setInterval(()=>void tick(entry),300);
-            return {status:entry.status,duration:paused.duration,...entry.quality.snapshot(),...decoderQuality(entry.players),
+            return {status:entry.status,duration:paused.duration,...decoderQuality(entry.players,entry.quality.snapshot()),
               ...(entry.status === 'preview' && {message:'QQ 音乐仅提供此录音的试听。'})};
           }
         }

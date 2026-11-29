@@ -23,6 +23,8 @@ import {
 } from "./panels";
 import "./style.css";
 import { platformSongId } from "./player/controller";
+import { describeQQQuality, qqQualityLabel } from "./player/quality";
+import { isQQQualityPreference } from "../shared/playback";
 import { Stage } from "./LyricsStage";
 import { parseLrc } from "../shared/lyrics";
 import { AccountLibrary } from "./account/AccountLibrary";
@@ -178,7 +180,10 @@ function App() {
     !!playing?.localFileId;
   const seekable = !!p.current && (appAudio || p.providerStatus === "observed") &&
     !(p.playbackMethod === "qq-engine" && (p.providerStatus === "preview" || p.providerStatus === "awaiting"));
-  const quality = p.playbackMethod && p.playbackMethod !== "platform-page"
+  const qqOnline = p.current?.origin === "qq" && !p.current.localFileId;
+  const qqOutput = qqOnline && p.actualOrigin === "qq" && (p.playbackMethod === "platform-stream" || p.playbackMethod === "qq-engine")
+    ? describeQQQuality(p) : null;
+  const quality = qqOnline ? qqOutput?.format : p.playbackMethod && p.playbackMethod !== "platform-page"
     ? [p.codec, p.bitrate ? Math.round(p.bitrate / 1000) + " kbps" : ""].filter(Boolean).join(" · ")
     : "";
   const playbackLabel = {
@@ -186,7 +191,7 @@ function App() {
     "platform-page": "平台播放器", local: "本机播放", demo: "本机播放",
   };
   const audioDescription = p.playbackMethod
-    ? [playbackLabel[p.playbackMethod], quality || "音质未报告", p.providerStatus === "streaming" && "播放范围待核实"].filter(Boolean).join(" · ")
+    ? [playbackLabel[p.playbackMethod], quality || "音质未报告", qqOutput?.verdict, p.providerStatus === "streaming" && "播放范围待核实"].filter(Boolean).join(" · ")
     : "";
   const statusLine =
     p.error ||
@@ -944,6 +949,7 @@ function App() {
           </div>
         </div>
         <div className="sidecontrols">
+          <button className="quality-control" aria-haspopup="dialog" onClick={() => setDialog("qq-quality")}>QQ 音质</button>
           <ToolButton
             name={p.volume ? "vol" : "mute"}
             label={
@@ -1027,6 +1033,32 @@ function App() {
             notify("已保存平台歌单链接");
           }}
         />
+      )}
+      {dialog === "qq-quality" && (
+        <Modal title="QQ 音乐音质" onClose={close}>
+          <label>
+            首选音质
+            <select value={p.qqQualityPreference} aria-describedby="qq-quality-hint" onChange={(event) => {
+              const value = event.currentTarget.value;
+              if (isQQQualityPreference(value)) p.setQQQualityPreference(value);
+            }}>
+              <option value="auto">自动</option>
+              <option value="320">优先 320 kbps</option>
+              <option value="lossless">优先无损</option>
+            </select>
+          </label>
+          <p className="quality-hint" id="qq-quality-hint">下次开始播放 QQ 音乐时生效。首选音质不可用时，尝试播放平台提供的其他音质。</p>
+          {qqOnline && (
+            <div className="quality-current" aria-live="polite">
+              <strong>{p.current?.title}</strong>
+              {p.requestedQQQuality && <p>本次首选 · {qqQualityLabel[p.requestedQQQuality]}</p>}
+              {qqOutput ? <>
+                <p>实际音质 · {qqOutput.format || "未报告"}</p>
+                {qqOutput.verdict && <p>{qqOutput.verdict}</p>}
+              </> : <p>歌曲开始播放后显示实际音质。</p>}
+            </div>
+          )}
+        </Modal>
       )}
       {dialog === "theme" && (
         <Preferences

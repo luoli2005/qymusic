@@ -1,3 +1,10 @@
+export type QQQualityPreference = 'auto' | '320' | 'lossless';
+export type QQRendition = '320' | 'lossless' | 'other';
+
+export function isQQQualityPreference(value: unknown): value is QQQualityPreference {
+  return value === 'auto' || value === '320' || value === 'lossless';
+}
+
 export interface ProviderEvent {
   trackId: string;
   sessionId?: string;
@@ -9,6 +16,9 @@ export interface ProviderEvent {
   preview?: boolean;
   codec?: string;
   bitrate?: number;
+  rendition?: QQRendition;
+  nominalBitrate?: number;
+  qualitySnapshot?: boolean;
   message?: string;
   observation?: 'media-element' | 'page-controls' | 'web-audio';
 }
@@ -17,6 +27,7 @@ export interface PlatformAudioRequest {
   provider: 'qq' | 'netease';
   id: string;
   duration?: number;
+  quality?: QQQualityPreference;
 }
 
 export interface PlatformAudioResult {
@@ -25,6 +36,8 @@ export interface PlatformAudioResult {
   duration?: number;
   bitrate?: number;
   codec?: string;
+  rendition?: QQRendition;
+  nominalBitrate?: number;
   message?: string;
 }
 

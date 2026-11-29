@@ -65,3 +65,114 @@ test('QQ withholds an URL for invalid media or invalid ID and preserves user can
   const aborted=AbortSignal.abort();
   await assert.rejects(resolveQQAudio({id,signal:aborted},async()=>{throw Error('cancelled')}),{name:'AbortError'});
 });
+
+function mp3(index,frameBytes) {
+  const bytes = Buffer.alloc(115*frameBytes);
+  for (let offset=0; offset<bytes.length; offset+=frameBytes) {
+    Buffer.from([0xff,0xfb,index,0]).copy(bytes,offset);
+  }
+  return bytes;
+}
+
+function qualityFixture({file, grant, bytes, trackMid=id}) {
+  const requests=[];
+  const fetchPage=async (url,options)=>{
+    if (options.method !== 'POST') {
+      assert.equal(options.credentials,'omit');
+      assert.equal(url,base+'issued');
+      return new Response(bytes,{status:206,headers:{'Content-Type':'audio/mpeg',
+        'Content-Range':'bytes 0-'+(bytes.length-1)+'/'+bytes.length}});
+    }
+    const payload=JSON.parse(options.body);
+    if (payload.record) {
+      assert.equal(options.credentials,'omit');
+      assert.deepEqual(payload.record.param,{song_mid:id});
+      return Response.json({code:0,record:{code:0,data:{track_info:{mid:trackMid,interval:3,file}}}});
+    }
+    assert.equal(options.credentials,'include');
+    const param=payload.request.param;
+    requests.push(param);
+    const row=grant(param.filename?.[0]);
+    if (row === null) return Response.json({code:403});
+    return Response.json({code:0,request:{code:0,data:{retcode:0,sip:[base],
+      midurlinfo:[{songmid:id,result:0,...row}]}}});
+  };
+  return {requests,fetchPage};
+}
+
+test('a denied FLAC rendition falls back to a catalogue-listed 320 kbps grant for the same recording',async()=>{
+  const bytes=mp3(0xe0,1044);
+  const f=qualityFixture({bytes,file:{media_mid:'asset',size_flac:500000,size_320mp3:bytes.length},
+    grant:filename=>filename.endsWith('.flac') ? {result:1043,purl:'denied'} : {purl:'issued'}});
+  const result=await resolveQQAudio({id,duration:3,quality:'lossless'},f.fetchPage);
+  assert.deepEqual(f.requests,[
+    {songmid:[id],songtype:[0],filename:['F000asset.flac']},
+    {songmid:[id],songtype:[0],filename:['M800asset.mp3']},
+  ]);
+  assert.equal(result.status,'full');
+  assert.equal(result.codec,'MP3');
+  assert.equal(result.bitrate,320000);
+  assert.equal(result.rendition,'320');
+  assert.equal(result.nominalBitrate,320000);
+});
+
+test('FLAC verification reads the issued media header and matches the complete asset length',async()=>{
+  const bytes=Buffer.alloc(4096);
+  bytes.write('fLaC'); bytes[4]=0x80; bytes[7]=34;
+  bytes.writeUInt16BE(4096,8); bytes.writeUInt16BE(4096,10);
+  bytes.writeBigUInt64BE((44100n<<44n)|(1n<<41n)|(15n<<36n)|132300n,18);
+  const f=qualityFixture({bytes,file:{media_mid:'asset',size_flac:bytes.length},grant:()=>({purl:'issued'})});
+  const result=await resolveQQAudio({id,duration:3,quality:'lossless'},f.fetchPage);
+  assert.equal(result.status,'full');
+  assert.equal(result.rendition,'lossless');
+  assert.equal(result.codec,'FLAC');
+  assert.equal(result.nominalBitrate,undefined);
+  assert.equal(f.requests.length,1);
+});
+
+test('a 320 preference reports the observed 128 kbps rendition even when the grant names 320',async()=>{
+  const bytes=mp3(0x90,417);
+  const file={media_mid:'asset',size_320mp3:120060,size_128mp3:bytes.length};
+  const grant=()=>({purl:'issued',filename:'M800asset.mp3'});
+  const f=qualityFixture({bytes,file,grant});
+  const result=await resolveQQAudio({id,duration:3,quality:'320'},f.fetchPage);
+  assert.equal(result.status,'full');
+  assert.equal(result.rendition,'other');
+  assert.equal(result.nominalBitrate,128000);
+  assert.equal(result.bitrate,128000);
+  assert.equal(f.requests.length,1);
+  for (const extra of [{size_try:bytes.length},{size_320mp3:bytes.length}]) {
+    const ambiguous=qualityFixture({bytes,file:{...file,...extra},grant});
+    const source=await resolveQQAudio({id,duration:3,quality:'320'},ambiguous.fetchPage);
+    assert.equal(source.rendition,undefined);
+    assert.equal(source.nominalBitrate,undefined);
+  }
+});
+
+test('missing catalogue variants use the default request and a session-wide rejection stops resolution',async()=>{
+  const bytes=mp3(0x90,417);
+  const grant=()=>({purl:'issued'});
+  for (const selection of [{file:{media_mid:'asset',size_128mp3:bytes.length}},
+    {file:{size_320mp3:120060}}, {file:{media_mid:'asset',size_320mp3:120060},trackMid:'other'}]) {
+    const f=qualityFixture({bytes,grant,...selection});
+    assert.equal((await resolveQQAudio({id,duration:3,quality:'320'},f.fetchPage)).status,'full');
+    assert.deepEqual(f.requests,[{songmid:[id],songtype:[0]}]);
+  }
+  const denied=qualityFixture({bytes,file:{media_mid:'asset',size_flac:500000,size_320mp3:120060},grant:()=>null});
+  assert.equal((await resolveQQAudio({id,duration:3,quality:'lossless'},denied.fetchPage)).status,'unavailable');
+  assert.equal(denied.requests.length,1);
+});
+
+test('an explicit preview from a quality request leaves room for a full default grant',async()=>{
+  const bytes=mp3(0x90,417);
+  const file={media_mid:'asset',size_320mp3:120060,size_128mp3:bytes.length};
+  for (const available of [true,false]) {
+    const grant=filename=>filename ? {opi30surl:'issued'} : {purl:available ? 'issued' : ''};
+    const f=qualityFixture({bytes,file,grant});
+    const result=await resolveQQAudio({id,duration:3,quality:'320'},f.fetchPage);
+    assert.equal(result.status,available ? 'full' : 'preview');
+    assert.equal(result.rendition,available ? 'other' : undefined);
+    assert.deepEqual(f.requests,[{songmid:[id],songtype:[0],filename:['M800asset.mp3']},
+      {songmid:[id],songtype:[0]}]);
+  }
+});

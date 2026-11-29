@@ -1,4 +1,5 @@
 import type { LyricLine } from './lyrics';
+import type { QQQualityPreference, QQRendition } from './playback';
 
 export type Origin = 'local' | 'demo' | 'netease' | 'qq';
 export type PlaybackOrder = 'sequence' | 'repeat-all' | 'repeat-one' | 'shuffle';
@@ -56,6 +57,7 @@ export interface PlayerState {
   duration: number;
   volume: number;
   order: PlaybackOrder;
+  qqQualityPreference: QQQualityPreference;
   status: PlaybackStatus;
   error: string | null;
   storageError: string | null;
@@ -63,6 +65,9 @@ export interface PlayerState {
   playbackMethod: PlaybackMethod | null;
   bitrate: number | null;
   codec: string | null;
+  requestedQQQuality: QQQualityPreference | null;
+  rendition: QQRendition | null;
+  nominalBitrate: number | null;
   providerStatus: ProviderStatus;
   previewConsentRequired: boolean;
   providerControlNotice: string | null;

@@ -20,6 +20,9 @@ test('decoder facts require one identifiable audio-only decoder',()=>{
   const props=(id,properties)=>readDecoderProperties(players,{playerId:id,properties});
   props('a',[{name:'kAudioTracks',value:'[{"codec":"aac"}]'},{name:'kBitrate',value:'128140'}]);
   assert.deepEqual(decoderQuality(players),{codec:'AAC',bitrate:128140});
+  const transfer={codec:'AAC',bitrate:97827,rendition:'other',nominalBitrate:96000};
+  assert.deepEqual(decoderQuality(players,transfer),transfer);
+  assert.deepEqual(decoderQuality(players,{codec:'FLAC',rendition:'lossless'}),{codec:'AAC',bitrate:128140});
   props('a',[{name:'kVideoTracks',value:'[{}]'}]);
   assert.deepEqual(decoderQuality(players),{});
   props('b',[{name:'kAudioTracks',value:'[{"codec":"flac"}]'}]);
