@@ -77,6 +77,7 @@ function App() {
   const [dialog, setDialog] = useState(""),
     [stage, setStage] = useState(false),
     [showQueue, setQueuePanel] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
   const [rowAction, row] = useState<Track | null>(null),
     [name, setName] = useState(""),
     [nameMode, setNameMode] = useState("create");
@@ -110,6 +111,23 @@ function App() {
       localStorage.setItem("qiyin-demo-loaded", "true");
     }
   }, []);
+  const toggleFullscreen = () => {
+    const root = document.documentElement;
+    const change = document.fullscreenElement === root
+      ? document.exitFullscreen()
+      : root.requestFullscreen();
+    void change.catch(() => notify("当前窗口无法切换全屏"));
+  };
+  useEffect(() => {
+    const sync = () => setFullscreen(document.fullscreenElement === document.documentElement);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  useEffect(() => {
+    if (!stage && fullscreen && document.fullscreenElement === document.documentElement) {
+      void document.exitFullscreen().catch(() => notify("当前窗口无法退出全屏"));
+    }
+  }, [stage, fullscreen, notify]);
   useEffect(() => {
     localStorage.setItem("qiyin-theme", JSON.stringify(theme));
   }, [theme]);
@@ -218,6 +236,7 @@ function App() {
         return;
       }
       if (e.key === "Escape") {
+        if (stage && document.fullscreenElement) return;
         if (stage) setStage(false);
         else if (showQueue) setQueuePanel(false);
         else if (query) search("");
@@ -1016,6 +1035,8 @@ function App() {
           appearance={() => setDialog("theme")}
           toggleTranslation={() => updateTheme(t => ({ ...t, translatedLyrics: !t.translatedLyrics }))}
           seekable={seekable}
+          fullscreen={fullscreen}
+          toggleFullscreen={document.fullscreenEnabled ? toggleFullscreen : undefined}
           close={() => setStage(false)}
           lyrics={() => lyrics(p.current || playing)}
           play={play}

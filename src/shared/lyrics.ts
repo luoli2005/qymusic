@@ -64,3 +64,8 @@ export function currentLyric(lines: LyricLine[], position: number) {
   }
   return left - 1;
 }
+
+export function cinemaLyrics(lines: LyricLine[], position: number) {
+  const index = currentLyric(lines, position);
+  return { active: lines[index] ?? null, next: lines[index + 1] ?? null };
+}

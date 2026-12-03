@@ -462,6 +462,7 @@ export function Preferences({
             a={[
               ["side", "封面并排"],
               ["center", "居中歌词"],
+              ["cinema", "影院歌词"],
             ]}
             v={theme.stage}
             set={(v) => set("stage", v as Theme["stage"])}

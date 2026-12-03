@@ -1369,6 +1369,39 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .stage.center .stage-record { display: none; }
 .stage.center .lyric-column { width: min(72%, 760px); text-align: center; }
 .stage.center .lyric-scroll button { text-align: center; }
+.stage.cinema .stage-record { display: none; }
+.stage.cinema .lyric-column { width: min(90%, 1000px); text-align: center; overflow: auto; }
+.cinema-cues { display: grid; gap: clamp(12px, 3vh, 32px); justify-items: center; padding: 2vh 0; }
+.cinema-active {
+  color: var(--stage-focus);
+  font-size: clamp(26px, 4.7vw, 74px);
+  font-weight: 650;
+  line-height: 1.24;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.font-large .cinema-active { font-size: clamp(31px, 5.4vw, 88px); }
+.cinema-active .verse-translation { font-size: .44em; }
+.cinema-next {
+  max-width: 100%;
+  padding: 5px 12px;
+  border-radius: 6px;
+  color: var(--stage-muted);
+  font-size: clamp(16px, 2vw, 28px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cinema-next:not(:disabled):hover { color: var(--stage-text); }
+.cinema-next:focus-visible { outline: 2px solid var(--stage-focus); outline-offset: 3px; }
+.cinema-next:disabled { cursor: default; }
+.cinema-cues .lyric-source { margin: 0; }
+:fullscreen .stage-top { padding-left: 32px; }
+@media (max-width: 680px) {
+  .stage-top, :fullscreen .stage-top { padding-inline: 12px; }
+  .stage-options { gap: 2px; }
+  .stage-top button { padding-inline: 5px; }
+}
+
 .center-record { display: grid; gap: 4px; margin-bottom: 14px; }
 .center-record strong { font-size: 18px; }
 .center-record span { font-size: 12px; }

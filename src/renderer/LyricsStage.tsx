@@ -3,7 +3,7 @@ import { Icon, ToolButton } from "./icons";
 import { originLabel, time, type Theme } from "./content";
 import { Cover, type Player } from "./panels";
 import { platformSongId } from "./player/controller";
-import { currentLyric, platformLines, type LyricLine } from "../shared/lyrics";
+import { cinemaLyrics, currentLyric, platformLines, type LyricLine } from "../shared/lyrics";
 import type { Track } from "./player";
 
 type Lyrics = { status: "ready" | "instrumental" | "loading" | "unavailable"; lines: LyricLine[] };
@@ -42,7 +42,7 @@ function useLyrics(track: Track) {
 }
 
 export function Stage({
-  p, track, theme, close, appearance, toggleTranslation, lyrics, play, seekable,
+  p, track, theme, close, appearance, toggleTranslation, lyrics, play, seekable, fullscreen, toggleFullscreen,
 }: {
   p: Player;
   track: Track;
@@ -53,9 +53,13 @@ export function Stage({
   lyrics: () => void;
   play: () => void;
   seekable: boolean;
+  fullscreen: boolean;
+  toggleFullscreen?: () => void;
 }) {
   const { lines, status, source, retry } = useLyrics(track);
-  const current = currentLyric(lines, p.position);
+  const cinema = theme.stage === "cinema";
+  const current = cinema ? -1 : currentLyric(lines, p.position);
+  const cue = cinema ? cinemaLyrics(lines, p.position) : null;
   const translated = lines.some(line => line.translation);
   const scroller = useRef<HTMLDivElement>(null);
   const duration = p.duration || track.duration || 0;
@@ -80,6 +84,9 @@ export function Stage({
           </button>}
           <button onClick={lyrics}><Icon name="lyrics" size={15}/>导入 LRC</button>
           <button onClick={appearance}><Icon name="settings" size={15}/>外观</button>
+          {toggleFullscreen && <button onClick={toggleFullscreen} aria-pressed={fullscreen}>
+            <Icon name="expand" size={15}/>{fullscreen ? "退出全屏" : "全屏"}
+          </button>}
         </div>
       </header>
       <div className="stage-main">
@@ -89,8 +96,23 @@ export function Stage({
           <p>{track.artist}</p>
         </div>
         <div className="lyric-column">
-          {theme.stage === "center" && <div className="center-record"><strong>{track.title}</strong><span>{track.artist}</span></div>}
-          {status === "ready" ? (
+          {theme.stage !== "side" && <div className="center-record"><strong>{track.title}</strong><span>{track.artist}</span></div>}
+          {status === "ready" && cue ? (
+            <div className="cinema-cues" aria-label="影院歌词">
+              <div className="cinema-active" aria-current={cue.active ? "true" : undefined}>
+                <span className="verse-text">{cue.active?.words
+                  ? cue.active.words.map((word, n) => <span key={n} className={p.position < word.time ? "word-ahead" : ""}>{word.text}</span>)
+                  : cue.active?.text || "前奏"}</span>
+                {theme.translatedLyrics && cue.active?.translation &&
+                  <small className="verse-translation">{cue.active.translation}</small>}
+              </div>
+              {cue.next && <button className="cinema-next" disabled={!seekable}
+                onClick={() => cue.next && p.seek(cue.next.time)} title={"跳到 " + time(cue.next.time)}>
+                {cue.next.text}
+              </button>}
+              <div className="lyric-source">{source}</div>
+            </div>
+          ) : status === "ready" ? (
             <>
               <div className="lyric-source">{source}</div>
               <div className="verse lyric-scroll" aria-label="同步歌词" ref={scroller}>

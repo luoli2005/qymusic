@@ -32,7 +32,7 @@ export type Theme = {
   accent: "peach" | "mint" | "violet";
   density: "comfortable" | "compact";
   motion: boolean;
-  stage: "side" | "center";
+  stage: "side" | "center" | "cinema";
   stagePalette: "cover" | "paper" | "night";
   translatedLyrics: boolean;
   sideOrder: "library" | "playlists";
@@ -59,7 +59,7 @@ export function readTheme(value: unknown): Theme {
     accent: o.accent === "mint" || o.accent === "violet" ? o.accent : "peach",
     density: o.density === "compact" ? "compact" : "comfortable",
     motion: typeof o.motion === "boolean" ? o.motion : true,
-    stage: o.stage === "center" ? "center" : "side",
+    stage: o.stage === "center" || o.stage === "cinema" ? o.stage : "side",
     stagePalette: o.stagePalette === "paper" || o.stagePalette === "night" ? o.stagePalette : "cover",
     translatedLyrics: typeof o.translatedLyrics === "boolean" ? o.translatedLyrics : true,
     sideOrder: o.sideOrder === "playlists" ? "playlists" : "library",

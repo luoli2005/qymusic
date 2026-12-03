@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { currentLyric, parseLrc, platformLines } from "../../shared/lyrics.ts";
+import { cinemaLyrics, currentLyric, parseLrc, platformLines } from "../../shared/lyrics.ts";
 
 test("timelines expand repeated timestamps and keep the intro unhighlighted", () => {
   const lines = parseLrc("[ar:Artist]\n[offset:150]\n[00:02.50][00:06.50]One [voice]\n[00:10:250]Two");
@@ -22,4 +22,13 @@ test("word highlights use extended LRC markers and translations match the origin
 test("coincident and empty markers do not create unusable rows", () => {
   const lines = parseLrc("[00:02]First\n[00:02]Second\n[00:03]\n[00:80]invalid");
   assert.deepEqual(lines,[{time:2,text:"First\nSecond"}]);
+});
+
+test("cinema cues show the next line before the first timestamp and no next line after the last", () => {
+  const [first, second] = platformLines("[00:02]前两句\n[00:05]最后一句", "[00:02]First line");
+  const lines = [first, second];
+  assert.deepEqual(cinemaLyrics(lines, 1.99), { active: null, next: first });
+  assert.deepEqual(cinemaLyrics(lines, 2), { active: first, next: second });
+  assert.deepEqual(cinemaLyrics(lines, 9), { active: second, next: null });
+  assert.deepEqual(cinemaLyrics([], 9), { active: null, next: null });
 });
