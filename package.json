@@ -13,7 +13,7 @@
     "start": "pnpm build && electron .",
     "build": "pnpm typecheck && node scripts/build-main.mjs && vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "node --test src/main/*.test.cjs src/renderer/player/*.test.mjs",
+    "test": "node --test src/main/*.test.cjs src/renderer/player/*.test.mjs scripts/*.test.mjs",
     "test:desktop": "node --test src/main/*.test.cjs",
     "package:mac": "pnpm build && node scripts/make.mjs darwin",
     "package:win": "pnpm build && node scripts/make.mjs win32",
