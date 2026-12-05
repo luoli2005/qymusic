@@ -1,7 +1,7 @@
 // Exercise the same offline recording and controls in both production desktop bundles.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -77,8 +77,8 @@ try {
     if (r.exceptionDetails) throw Error('Could not perform the desktop UI action');
     return r.result.value;
   };
-  const click = async label => {
-    const expression = `[...document.querySelectorAll('button')].find(b=>!b.disabled && b.getClientRects().length
+  const click = async (label, scope='body') => {
+    const expression = `[...document.querySelectorAll(${JSON.stringify(scope+' button')})].find(b=>!b.disabled && b.getClientRects().length
       && (b.getAttribute('aria-label')===${JSON.stringify(label)} || b.textContent.trim()===${JSON.stringify(label)}))`;
     await until(label,()=>evaluate('Boolean('+expression+')'));
     await evaluate('('+expression+').click()');
@@ -103,6 +103,21 @@ try {
   await until('second demo decoding and system media metadata',()=>evaluate(nativeTrack('雨的侧面')));
   await click('播放队列');
   await until('four demo tracks in the queue',()=>evaluate("document.querySelector('aside[aria-label=播放队列]')?.innerText.includes('天亮以前')"));
+  const crossfade = "document.querySelector('.queue-crossfade input[type=checkbox]')";
+  assert.equal(await evaluate(crossfade+'.checked'),false,'Crossfade starts disabled');
+  await evaluate(crossfade+'.click()');
+  await until('enabled crossfade',()=>evaluate(crossfade+'.checked'));
+  await evaluate(`(() => {
+    const field = document.querySelector('select[aria-label=交叉淡化时长]');
+    field.value = '7'; field.dispatchEvent(new Event('change', {bubbles:true}));
+  })()`);
+  await click('关闭队列');
+  await click('播放队列');
+  assert.ok(await evaluate(crossfade+".checked && document.querySelector('select[aria-label=交叉淡化时长]').value==='7'"),
+    'Reopened queue retains the chosen crossfade and duration');
+  await evaluate(crossfade+'.click()');
+  await until('disabled crossfade',()=>evaluate('!'+crossfade+'.checked'));
+  await click('关闭队列');
   await click('桌面歌词');
   const overlayTarget = await until('independent desktop lyrics window', async () => {
     const {targetInfos} = await send('Target.getTargets');
@@ -123,14 +138,63 @@ try {
   await until('resumed from floating lyrics', () => evaluate("navigator.mediaSession.playbackState === 'playing'"));
   await click('歌词与沉浸播放');
   await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'no-preference'}]}, sessionId);
-  for (const [label, view] of [['星河粒子','galaxy'], ['封面涟漪','ripple']]) {
+  await click('暂停','.stage-transport');
+  await until('paused for lyric editing',()=>evaluate("navigator.mediaSession.playbackState === 'paused'"));
+  await click('编辑歌词','.stage-options');
+  const lines = [
+    {time:0.2,text:'折一只纸船',translation:'Fold a paper boat'},
+    {time:9,text:'等一盏灯亮',translation:'Wait for a lamp to glow'},
+  ];
+  const lyricFile=join(profile,'smoke-original.shipin.json');
+  writeFileSync(lyricFile,JSON.stringify({format:'shipin-lyrics',version:1,lines}),{mode:0o600});
+  await until('lyric editor file control',()=>evaluate("!!document.querySelector('.lyric-editor input[type=file]')"));
+  const {root}=await send('DOM.getDocument',{},sessionId);
+  const {nodeId}=await send('DOM.querySelector',{nodeId:root.nodeId,selector:'.lyric-editor input[type=file]'},sessionId);
+  await send('DOM.setFileInputFiles',{files:[lyricFile],nodeId},sessionId);
+  await until('two imported lyric lines',()=>evaluate("document.querySelectorAll('.lyedit-rows button').length === 2"));
+  await click('保存到本曲','.lyric-editor');
+  const rows="document.querySelectorAll('.lyric-scroll button')";
+  await until('saved lyric sheet visible in the stage',()=>evaluate(rows+".length>0 && !document.querySelector('.lyric-editor')"));
+  assert.equal(await evaluate("document.querySelectorAll('section[aria-label=沉浸播放]').length"),1,
+    'Saving the current song must leave exactly one immersive stage');
+  assert.equal(await evaluate(rows+'.length'),lines.length,'Saved lyric rows match the imported file');
+  await evaluate(rows+'[0].click()');
+  await until('first lyric selected',()=>evaluate(rows+"[0].getAttribute('aria-current')==='true'"));
+  const translations=()=>evaluate("[...document.querySelectorAll('.lyric-scroll .verse-translation')].map(t=>t.textContent)");
+  for (const [option, expected] of [['仅当前句',[lines[0].translation]],['当前和下句',lines.map(line=>line.translation)]]) {
+    await click('外观','.stage-options');
+    await click(option,'.modal');
+    await click('关闭','.modal header');
+    await until(option+' rendered on the stage',async()=>JSON.stringify(await translations())===JSON.stringify(expected));
+  }
+  await evaluate(rows+'[1].click()');
+  await until('previous translation hidden on the last line',async()=>{
+    const values=await translations();
+    return values.length===1 && values[0]===lines[1].translation;
+  });
+  await click('播放','.stage-transport');
+  for (const [label, view] of [['星河粒子','galaxy'], ['封面涟漪','ripple'], ['引力声场','orbit']]) {
     await click(label);
     const selector = '.stage[data-view="' + view + '"] .field-status[data-live=true]';
     await until(label + ' receives media samples', () => evaluate('!!document.querySelector(' + JSON.stringify(selector) + ')'));
     assert.ok(await evaluate("document.querySelector('.field-backdrop').width > 100"), 'Stage canvas is sized to the window');
+    if (view==='orbit') {
+      await until('painted orbit frame',()=>evaluate(`(() => {
+        const surface=document.querySelector('canvas.orbit-surface');
+        if (!surface || surface.height < 100) return false;
+        const sample=document.createElement('canvas'); sample.width=48; sample.height=32;
+        const ctx=sample.getContext('2d'); ctx.drawImage(surface,0,0,48,32);
+        const pixels=ctx.getImageData(0,0,48,32).data;
+        const colors=new Set();
+        for (let i=0; i<pixels.length; i+=4) {
+          if (pixels[i+3]) colors.add((pixels[i]<<16) | (pixels[i+1]<<8) | pixels[i+2]);
+        }
+        return colors.size>8;
+      })()`));
+    }
   }
   await click('返回曲库');
-  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: two recordings, play/pause, resumed progress, system media titles, queue, floating desktop lyrics and two audio-reactive scenes.`);
+  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: demo playback, queue crossfade controls, desktop lyrics, saved lyric edits, translation scope and three audio-reactive scenes.`);
 } finally {
   app.kill();
   const exited=await Promise.race([stopped.then(()=>true),wait(3000,false,{ref:false})]);
