@@ -8,6 +8,7 @@ module.exports = Object.freeze({
   desktopLyricsVisible: 'lyrics-window:visible',
   desktopLyricsFrame: 'lyrics-window:frame',
   desktopLyricsAction: 'lyrics-window:action',
+  stagePickBackground: 'stage:pick-background',
   musicPickFiles: 'music:pick-files',
   musicSystemInfo: 'music:system-info',
   musicExport: 'music:export',

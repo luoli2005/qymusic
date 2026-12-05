@@ -1,3 +1,4 @@
+import { StageBackgroundSettings } from "./StageBackground";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Icon, ToolButton } from "./icons";
 import {
@@ -520,6 +521,7 @@ export function Preferences({
         {readTrackStage(previewTrack?.stageScene) && <p className="track-stage-pref-note">
           这首歌的舞台已固定。主题预设保存和应用全局外观。
         </p>}
+        <StageBackgroundSettings settings={theme} cover={previewTrack?.artwork} onChange={patch => onTheme({...theme, ...patch})}/>
         <ThemePresets theme={theme} onTheme={onTheme} notify={notify}/>
       </div>
     </Modal>

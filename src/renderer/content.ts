@@ -1,3 +1,4 @@
+import { coverBackground, readStageBackground } from "../shared/stageBackground";
 import type { TranslationScope } from "../shared/lyrics";
 import type { Track } from "./player";
 import { homeCamera, isVisualStage, readCameraSettings, type StageScene } from "../shared/stage";
@@ -43,6 +44,7 @@ export type Theme = StageScene & {
   fontSize: "normal" | "large";
 };
 export const defaultTheme: Theme = {
+  ...coverBackground,
   mode: "system",
   accent: "peach",
   followCover: false,
@@ -66,6 +68,8 @@ export function readTheme(value: unknown): Theme {
     unknown
   >;
   return {
+    ...coverBackground,
+    ...readStageBackground(o),
     mode: o.mode === "light" || o.mode === "dark" ? o.mode : "system",
     accent: o.accent === "mint" || o.accent === "violet" ? o.accent : "peach",
     followCover: o.followCover === true,

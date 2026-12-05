@@ -81,6 +81,7 @@ declare global {
       onDesktopLyricsVisible(callback: (visible: boolean) => void): () => void;
       onDesktopLyricsAction(callback: (action: DesktopLyricsAction) => void): () => void;
       systemInfo(): Promise<{ platform: string; version: string }>;
+      pickStageBackground(): Promise<string | null>;
       pickAudioFiles(): Promise<Track[]>;
       exportReport(report: string): Promise<boolean>;
       loadLibraryState(): string | null;

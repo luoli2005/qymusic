@@ -1,3 +1,4 @@
+import { readStageBackground, type StageBackground } from "./stageBackground.ts";
 export const visualStages = ['lyrics', 'vinyl', 'spectrum', 'galaxy', 'ripple', 'orbit'] as const;
 export type VisualStage = typeof visualStages[number];
 export type CameraMode = 'fixed' | 'auto' | 'free';
@@ -25,7 +26,7 @@ export function readCameraSettings(value: Record<string, unknown> | StageScene) 
   }
   return settings;
 }
-export interface StageScene extends Partial<CameraPose> {
+export interface StageScene extends Partial<CameraPose>, Partial<StageBackground> {
   cameraMode?: CameraMode;
   visualStage: VisualStage;
   sceneDensity: number;
@@ -38,7 +39,7 @@ export function isVisualStage(value: unknown): value is VisualStage {
 
 export function stageSnapshot(scene: StageScene): StageScene {
   const { visualStage, sceneDensity, sceneIntensity } = scene;
-  return { visualStage, sceneDensity, sceneIntensity, ...readCameraSettings(scene) };
+  return { visualStage, sceneDensity, sceneIntensity, ...readCameraSettings(scene), ...readStageBackground(scene) };
 }
 
 export function readTrackStage(value: unknown): StageScene | undefined {

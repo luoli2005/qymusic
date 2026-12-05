@@ -3,7 +3,7 @@ const { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell } = r
 const { writeFile } = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { audioTypes, openLibrary } = require('./storage.cjs');
+const { audioTypes, backgroundTypes, openLibrary } = require('./storage.cjs');
 const { serveMedia, serveBundledAudio } = require('./media.cjs');
 const { readTrackTags } = require('./metadata.cjs');
 const { registerProviderHandlers } = require('./providers.cjs');
@@ -78,7 +78,7 @@ async function serveApp(request) {
     const headers = new Headers(file.headers);
     headers.set('Content-Security-Policy', [
       "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
-      "font-src 'self' data:", "img-src 'self' data: blob: https:", "media-src 'self' qymedia: qystream: blob: https:",
+      "font-src 'self' data:", "img-src 'self' data: blob: qymedia: https:", "media-src 'self' qymedia: qystream: blob: https:",
       "connect-src 'self' https: qymedia: blob:", "frame-src 'none'", "object-src 'none'", "base-uri 'none'",
     ].join('; '));
     return new Response(file.body, { status: file.status, headers });
@@ -127,6 +127,11 @@ function installHandlers() {
   localIPC.handle(channels.sleepTimerSaved, (_event, id, saved) => sleep.finishQuit(id, saved));
   desktopLyrics = createDesktopLyrics({BrowserWindow,screen:require('electron').screen,ipcMain,localIPC,
     main:()=>mainWindow,trustedSender,profile:app.getPath('userData')});
+  localIPC.handle(channels.stagePickBackground, async () => {
+    const picked = await dialog.showOpenDialog(mainWindow, { title: '选择舞台背景', properties: ['openFile'],
+      filters: [{ name: '图片或视频', extensions: [...backgroundTypes.keys()] }] });
+    return picked.canceled || !picked.filePaths[0] ? null : library.grantBackground(picked.filePaths[0]);
+  });
   localIPC.handle(channels.musicPickFiles, async () => {
     const selection = await dialog.showOpenDialog(mainWindow, {
       title: '选择音乐文件',

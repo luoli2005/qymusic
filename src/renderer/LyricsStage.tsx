@@ -1,3 +1,5 @@
+import { StageBackgroundLayer, StageBackgroundSettings } from "./StageBackground";
+import type { StageBackground } from "../shared/stageBackground";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon, ToolButton } from "./icons";
 import { time, type Theme } from "./content";
@@ -32,6 +34,8 @@ export function Stage({
   onSceneSettingsChange: (patch: Partial<Omit<StageScene, "visualStage">>) => void;
   desktopLyrics?: ReactNode;
 }) {
+  const [backgroundDraft, previewBackground] = useState<Partial<StageBackground>>({});
+  useEffect(() => previewBackground({}), [track.id]);
   const pinned = readTrackStage(track.stageScene);
   const theme = pinned ? { ...globalTheme, ...pinned } : globalTheme;
   function saveTrackStage(stageScene: StageScene | undefined) {
@@ -73,6 +77,7 @@ export function Stage({
     <section className={"stage " + theme.stage + " palette-" + theme.stagePalette}
       data-playing={playing} data-view={theme.visualStage} aria-label="沉浸播放"
       style={track.artwork ? { "--stage-art": "url(" + JSON.stringify(new URL(track.artwork, document.baseURI).href) + ")" } as CSSProperties : undefined}>
+      <StageBackgroundLayer settings={{...theme, ...backgroundDraft}} cover={track.artwork} playing={playing} motion={theme.motion}/>
       <header className="stage-top">
         <button onClick={close}><Icon name="down" />返回曲库</button>
         <div className="stage-options">
@@ -83,6 +88,7 @@ export function Stage({
             aria-controls="song-lyric-timing">歌词校准</button>}
           {showLyrics && <button onClick={lyrics}><Icon name="lyrics" size={15}/>编辑歌词</button>}
           {desktopLyrics}
+          <StageBackgroundSettings key={track.id} settings={theme} cover={track.artwork} inStage onChange={changeSettings} onPreview={previewBackground}/>
           <button onClick={appearance}><Icon name="settings" size={15}/>外观</button>
           {toggleFullscreen && <button onClick={toggleFullscreen} aria-pressed={fullscreen}>
             <Icon name="expand" size={15}/>{fullscreen ? "退出全屏" : "全屏"}

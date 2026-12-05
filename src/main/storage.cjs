@@ -8,10 +8,19 @@ const audioTypes = new Map([
   ['opus', 'audio/ogg'], ['webm', 'audio/webm'],
 ]);
 
+const backgroundTypes = new Map([
+  ['jpg', 'image/jpeg'], ['jpeg', 'image/jpeg'], ['png', 'image/png'], ['webp', 'image/webp'],
+  ['mp4', 'video/mp4'], ['m4v', 'video/mp4'], ['webm', 'video/webm'],
+]);
+
 function openLibrary(filename) {
   const db = new DatabaseSync(filename);
   db.exec(`
     CREATE TABLE IF NOT EXISTS selected_files (
+      id TEXT PRIMARY KEY,
+      path TEXT NOT NULL UNIQUE
+    );
+    CREATE TABLE IF NOT EXISTS stage_background_files (
       id TEXT PRIMARY KEY,
       path TEXT NOT NULL UNIQUE
     );
@@ -23,6 +32,9 @@ function openLibrary(filename) {
   const addFile = db.prepare('INSERT INTO selected_files(id, path) VALUES(?, ?) ON CONFLICT(path) DO NOTHING');
   const getId = db.prepare('SELECT id FROM selected_files WHERE path = ?');
   const getPath = db.prepare('SELECT path FROM selected_files WHERE id = ?');
+  const addBackground = db.prepare('INSERT INTO stage_background_files(id,path) VALUES(?,?) ON CONFLICT(path) DO NOTHING');
+  const backgroundId = db.prepare('SELECT id FROM stage_background_files WHERE path = ?');
+  const backgroundPath = db.prepare('SELECT path FROM stage_background_files WHERE id = ?');
   const readState = db.prepare('SELECT json FROM library WHERE id = 1');
   const writeState = db.prepare('INSERT INTO library(id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json');
   return {
@@ -33,6 +45,13 @@ function openLibrary(filename) {
       const { id } = getId.get(filePath);
       return { id: 'local:' + id, title: parsed.name, artist: '未知艺人', url: 'qymedia://track/' + id, origin: 'local' };
     },
+    grantBackground(filePath) {
+      const mime = backgroundTypes.get(path.extname(filePath).slice(1).toLowerCase());
+      if (!path.isAbsolute(filePath) || !mime) return null;
+      addBackground.run(randomUUID(), filePath);
+      return mime.split('/')[0] + ':' + backgroundId.get(filePath).id;
+    },
+    resolveBackground(id) { return backgroundPath.get(id)?.path; },
     resolveFile(id) { return getPath.get(id)?.path; },
     load() { return readState.get()?.json ?? null; },
     save(json) {
@@ -50,4 +69,4 @@ function openLibrary(filename) {
   };
 }
 
-module.exports = { audioTypes, openLibrary };
+module.exports = { audioTypes, backgroundTypes, openLibrary };
