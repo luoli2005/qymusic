@@ -1388,7 +1388,7 @@ function App() {
           </footer>
         </Modal>
       )}
-      {dialog === "lyric-editor" && lyricSubject && <LyricsWorkspace key={lyricSubject.id}
+      {dialog === "lyric-editor" && lyricSubject && <LyricsWorkspace key={"lyric-editor:" + lyricSubject.id}
         track={libraryById.get(lyricSubject.id) ?? lyricSubject} player={p} notify={notify} close={close}/>}
     </div>
   );
