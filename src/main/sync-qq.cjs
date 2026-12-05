@@ -483,4 +483,4 @@ async function syncPlaylist(reader, playlist) {
     ...(!complete && {message:website?.status === 'ready' && website.message || 'QQ 音乐本次仅返回部分曲目，已保留可读取的歌曲。'})};
 }
 
-module.exports = { syncLibrary, syncPlaylist, inspectPage };
+module.exports = { syncLibrary, syncPlaylist, inspectPage, catalogSong };

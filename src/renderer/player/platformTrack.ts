@@ -3,7 +3,7 @@ import type { Track } from "../../shared/media.ts";
 
 export const providerLabels = { qq: "QQ 音乐", netease: "网易云音乐" } as const;
 
-type Metadata = Pick<PlatformSong, "id" | "url" | "artist" | "duration" | "artwork"> & {
+type Metadata = Pick<PlatformSong, "id" | "url" | "artist" | "duration" | "artwork" | "album"> & {
   provider: MusicProvider;
   title?: string;
 };
@@ -17,6 +17,7 @@ export function sharedTrack(
     id: song.provider + ":" + song.id,
     platformId: song.id,
     sourceUrl: song.url,
+    ...(song.album && { album: song.album }),
     ...(song.artwork && { artwork: song.artwork }),
     title:
       (title || song.title || "").trim() ||

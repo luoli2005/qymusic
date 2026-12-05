@@ -1,0 +1,27 @@
+.catalog-page { max-width: 920px; margin: 0 auto; padding-bottom: 18px; }
+.catalog-page h1 { margin: .25rem 0 1.25rem; }
+.catalog-form, .catalog-results header, .catalog-results li, .catalog-song { display: flex; align-items: center; }
+.catalog-form { flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+.catalog-input { display: flex; align-items: center; flex: 1 1 220px; gap: 8px; }
+.catalog-input, .catalog-form select { border: 1px solid var(--line); border-radius: 7px; background: var(--panel); padding: 8px 10px; color: inherit; }
+.catalog-input input { width: 100%; min-width: 0; background: transparent; border: 0; color: inherit; font: inherit; }
+.catalog-input:focus-within { outline: 2px solid var(--accent); }
+.catalog-input input:focus { outline: 0; }
+.catalog-submit { border-radius: 7px; background: var(--accent); color: var(--accent-ink); padding: 9px 18px; font-weight: 600; }
+.catalog-submit:disabled { opacity: .5; }
+.catalog-hint, .catalog-results small, .catalog-results time, .catalog-results p { color: var(--muted); }
+.catalog-results { margin: 20px 0 34px; }
+.catalog-results header { gap: 8px; }
+.catalog-results h2 { margin: 0; font-size: 19px; }
+.catalog-results ul { padding: 0; margin: 10px 0 0; list-style: none; }
+.catalog-results li { gap: 8px; min-height: 50px; border-bottom: 1px solid var(--line); }
+.catalog-results li > button:not(.catalog-song) { padding: 8px; border-radius: 6px; }
+.catalog-results li > button:not(.catalog-song):hover, .catalog-song:hover { background: var(--active-bg); }
+.catalog-results li > button:disabled { color: var(--muted); opacity: .65; }
+.catalog-song { min-width: 0; flex: 1; text-align: left; gap: 10px; padding: 4px; border-radius: 6px; }
+.catalog-song > span:last-child { min-width: 0; }
+.catalog-song strong, .catalog-song small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.catalog-song strong { font-weight: 570; }
+.catalog-song small { margin-top: 3px; }
+.catalog-results time { font-size: 12px; font-variant-numeric: tabular-nums; }
+.catalog-more { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); padding: 9px 4px; }

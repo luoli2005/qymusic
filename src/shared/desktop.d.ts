@@ -21,6 +21,7 @@ export interface PlatformSong {
   artist?: string;
   artwork?: string;
   duration?: number;
+  album?: string;
 }
 interface SyncResult {
   status: SyncStatus;
@@ -80,6 +81,7 @@ declare global {
       saveLibraryState(json: string): Promise<boolean>;
       getTrackArtwork(input: { provider: MusicProvider; id: string }): Promise<string | null>;
       getArtworkThumbnail(url: string): Promise<string | null>;
+      searchCatalog(input: {provider: MusicProvider; query: string; page: number}): Promise<{songs: PlatformSong[]; more: boolean}>;
       getPlatformLyrics(input: { provider: MusicProvider; id: string }): Promise<{
         status: 'ready' | 'instrumental' | 'unavailable'; lrc?: string; translation?: string;
         wordTiming?: string; wordTranslation?: string; wordFormat?: 'yrc' | 'qrc';

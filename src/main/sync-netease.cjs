@@ -526,4 +526,4 @@ async function syncPlaylist(reader,playlist,{catalogVerified = false,trackCache}
       "网易云音乐只返回了部分可核对的曲目，未确认的曲目会保留在本地歌单中。"} )};
 }
 
-module.exports = {syncLibrary,syncPlaylist,libraryView,tracksView};
+module.exports = {syncLibrary,syncPlaylist,libraryView,tracksView,trackMetadata};

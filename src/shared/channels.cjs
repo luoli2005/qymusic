@@ -13,6 +13,7 @@ module.exports = Object.freeze({
   musicResolveAudio: 'music:resolve-audio',
   musicArtwork: 'music:artwork',
   musicArtworkThumbnail: 'music:artwork-thumbnail',
+  musicSearch: 'music:search-catalog',
   musicLyrics: 'music:lyrics',
   musicQqEngineOpen: 'music:qq-engine-open',
   musicQqEngineControl: 'music:qq-engine-control',

@@ -22,6 +22,7 @@ import {
   type Shared,
 } from "./panels";
 import "./style.css";
+import { CatalogSearch } from "./CatalogSearch";
 import { PlaylistDestination } from "./LibrarySelection";
 import { platformSongId } from "./player/controller";
 import { describeQQQuality, qqQualityLabel } from "./player/quality";
@@ -76,6 +77,7 @@ function App() {
   }, [artworkId, currentId, provider, hasArtwork]);
   const [page, go] = useState<Page>("home"),
     [query, search] = useState("");
+  const [catalogSeed, setCatalogSeed] = useState("");
   const [searchOrigin, setSearchOrigin] = useState("all");
   const [selection, setSelection] = useState<Set<string> | null>(null);
   const [visibleCount, setVisibleCount] = useState(250);
@@ -166,6 +168,7 @@ function App() {
   }, [bookmarks]);
   const change = (v: Page) => {
     go(v);
+    setCatalogSeed("");
     setSearchOrigin("all");
     search("");
     setQueuePanel(false);
@@ -208,6 +211,7 @@ function App() {
           .includes(query.trim().toLowerCase()),
       )
     : rows;
+  const catalog = page === "catalog" && !query.trim();
   const home = page === "home" && !query.trim();
   const selectionRows = home ? searchRows.slice(0, 6) : searchRows;
   const allInViewSelected = !!selection && selectionRows.length > 0 && selectionRows.every((t) => selection.has(t.id));
@@ -227,6 +231,7 @@ function App() {
       (
         {
           home: "聆听",
+          catalog: "在线搜歌",
           favorites: "我的收藏",
           library: "全部歌曲",
           demo: "夜航电台",
@@ -405,6 +410,7 @@ function App() {
       p.renamePlaylist(playlist.id, v);
       notify("歌单已重命名");
     } else {
+      if (rowAction && afterCreate.includes(rowAction.id) && !libraryById.has(rowAction.id)) p.addTracks([rowAction]);
       const id = p.createPlaylist(v);
       const count = afterCreate.length ? p.addToPlaylist(id, afterCreate) : 0;
       if (afterCreate.length) setSelection(null);
@@ -438,6 +444,7 @@ function App() {
     <div className="navgroup">
       <span className="grouptext">资料库</span>
       {nav("home", "聆听", "listen")}
+      {nav("catalog", "在线搜歌", "search")}
       {nav("library", "全部歌曲", "library")}
       {nav("favorites", "我的收藏", "heart")}
       {nav("local", "本地音乐", "folder")}
@@ -570,6 +577,8 @@ function App() {
           </button>
         </header>
         <main ref={viewRef} className="mainview">
+          {catalog && <CatalogSearch seed={catalogSeed} player={p} library={libraryById} notify={notify}
+            assign={track => { row(track); setDialog("assign"); }}/>}
           {home && (
             <>
               <div className="pagehead">
@@ -620,7 +629,7 @@ function App() {
               </section>
             </>
           )}
-          {!home && (
+          {!home && !catalog && (
             <header className="collectionhead">
               {page === "demo" && !query ? (
                 <img
@@ -663,6 +672,9 @@ function App() {
                   {page === "demo" ? " · 拾频录音室" : ""}
                 </p>
               </div>
+              {query.trim() && <button className="textbutton" onClick={() => {
+                const term = query.trim(); change("catalog"); setCatalogSeed(term);
+              }}>去平台搜「{query.trim().slice(0, 18)}」<Icon name="chevron" size={14}/></button>}
               {playlist && (
                 <ToolButton
                   name="more"
@@ -684,7 +696,7 @@ function App() {
               />
             </>
           )}
-          {(!isProvider || query || searchRows.length > 0 || selection) && (
+          {!catalog && (!isProvider || query || searchRows.length > 0 || selection) && (
             <>
               <div className="sectionhead">
                 <div>
@@ -1334,6 +1346,7 @@ function App() {
           onClose={close}
           onChoose={(id) => {
             const ids = dialog === "batch-assign" ? selectedIds : [rowAction!.id];
+            if (dialog === "assign" && rowAction && !libraryById.has(rowAction.id)) p.addTracks([rowAction]);
             const added = p.addToPlaylist(id, ids);
             const title = p.playlists.find((item) => item.id === id)?.name;
             notify(added ? `已向「${title}」加入 ${added} 首歌曲` : "所选歌曲已在歌单中");
