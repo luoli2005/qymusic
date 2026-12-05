@@ -166,8 +166,8 @@ export class PlayerController {
     if (persist) this.save();
   }
 
-  save = (): void => {
-    if (!this.storageReadable) return;
+  save = async (): Promise<boolean> => {
+    if (!this.storageReadable) return false;
     const generation = ++this.saveGeneration;
     this.savedAt = Date.now();
     const fail = () => {
@@ -176,12 +176,11 @@ export class PlayerController {
       }
     };
     try {
-      const result = this.storage.write(serialize(this.state));
-      void Promise.resolve(result).then(ok => {
-        if (ok === false) fail();
-        else if (generation === this.saveGeneration && this.state.storageError) this.update({ storageError: null });
-      }, fail);
-    } catch { fail(); }
+      const ok = await this.storage.write(serialize(this.state));
+      if (ok === false) { fail(); return false; }
+      if (generation === this.saveGeneration && this.state.storageError) this.update({ storageError: null });
+      return true;
+    } catch { fail(); return false; }
   };
 
   private releaseMedia(): void {

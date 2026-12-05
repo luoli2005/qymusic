@@ -1,6 +1,9 @@
 'use strict';
 
 module.exports = Object.freeze({
+  sleepTimer: 'sleep:timer',
+  sleepTimerExpired: 'sleep:expired',
+  sleepTimerSaved: 'sleep:saved',
   desktopLyricsOpen: 'lyrics-window:open',
   desktopLyricsVisible: 'lyrics-window:visible',
   desktopLyricsFrame: 'lyrics-window:frame',

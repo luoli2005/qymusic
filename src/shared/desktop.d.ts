@@ -3,6 +3,9 @@ import type { Track } from './media';
 import type { PlatformAudioRequest, PlatformAudioResult, ProviderEvent, QQEngineBridge } from './playback';
 
 export type MusicProvider = 'netease' | 'qq';
+export type SleepAction = 'pause' | 'quit';
+export interface SleepTimerInput { action: SleepAction; minutes: number }
+export interface ActiveSleepTimer extends SleepTimerInput { id: number; deadline: number }
 export type SyncStatus = 'ready' | 'login-required' | 'unavailable';
 export interface AccountPlaylist {
   provider: MusicProvider;
@@ -70,6 +73,9 @@ declare global {
       action(value: DesktopLyricsAction | 'show' | 'close'): void;
     };
     desktop?: {
+      sleepTimer(input?: SleepTimerInput | null): Promise<ActiveSleepTimer | null>;
+      finishSleepQuit(id: number, saved: boolean): Promise<void>;
+      onSleepTimerExpired(callback: (event: {id: number; action: SleepAction}) => void): () => void;
       setDesktopLyricsOpen(open: boolean): Promise<boolean>;
       publishDesktopLyrics(frame: DesktopLyricsFrame): void;
       onDesktopLyricsVisible(callback: (visible: boolean) => void): () => void;

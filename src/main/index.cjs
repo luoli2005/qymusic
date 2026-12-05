@@ -16,6 +16,7 @@ const { getPlatformLyrics } = require('./lyrics.cjs');
 const { createQQEngine } = require('./qq-engine.cjs');
 const { restrictAppPermissions } = require('./app-permissions.cjs');
 const { createDesktopLyrics } = require('./desktop-lyrics.cjs');
+const { createSleepTimer } = require('./sleep-timer.cjs');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'qyapp', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
@@ -112,6 +113,18 @@ function createWindow() {
 }
 
 function installHandlers() {
+  const sleep = createSleepTimer({
+    notify: event => {
+      const contents = mainWindow?.webContents;
+      if (contents && !contents.isDestroyed()) contents.send(channels.sleepTimerExpired, event);
+    },
+    quit: () => app.quit(),
+  });
+  const powerMonitor = require('electron').powerMonitor;
+  powerMonitor.on('resume', sleep.onResume);
+  app.once('before-quit', () => { powerMonitor.off('resume', sleep.onResume); sleep.close(); });
+  localIPC.handle(channels.sleepTimer, (_event, input) => sleep.configure(input));
+  localIPC.handle(channels.sleepTimerSaved, (_event, id, saved) => sleep.finishQuit(id, saved));
   desktopLyrics = createDesktopLyrics({BrowserWindow,screen:require('electron').screen,ipcMain,localIPC,
     main:()=>mainWindow,trustedSender,profile:app.getPath('userData')});
   localIPC.handle(channels.musicPickFiles, async () => {

@@ -27,6 +27,7 @@ import { PlaylistDestination } from "./LibrarySelection";
 import { platformSongId } from "./player/controller";
 import { describeQQQuality, qqQualityLabel } from "./player/quality";
 import { isQQQualityPreference } from "../shared/playback";
+import { SleepTimer } from './SleepTimer';
 import { DesktopLyricsPublisher } from "./DesktopLyricsPublisher";
 import { Stage } from "./LyricsStage";
 import { parseLrc } from "../shared/lyrics";
@@ -1092,6 +1093,7 @@ function App() {
           </div>
         </div>
         <div className="sidecontrols">
+          <SleepTimer open={dialog === "sleep"} show={() => setDialog("sleep")} close={close} notify={notify}/>
           <button className="quality-control" aria-haspopup="dialog" onClick={() => setDialog("qq-quality")}>QQ 音质</button>
           <ToolButton
             name={p.volume ? "vol" : "mute"}

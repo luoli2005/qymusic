@@ -2,6 +2,13 @@ const channels = require('../shared/channels.cjs');
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('desktop', {
+  sleepTimer: input => ipcRenderer.invoke(channels.sleepTimer, input),
+  finishSleepQuit: (id, saved) => ipcRenderer.invoke(channels.sleepTimerSaved, id, saved),
+  onSleepTimerExpired: callback => {
+    const listener = (_event, value) => callback(value);
+    ipcRenderer.on(channels.sleepTimerExpired, listener);
+    return () => ipcRenderer.removeListener(channels.sleepTimerExpired, listener);
+  },
   setDesktopLyricsOpen: (open) => ipcRenderer.invoke(channels.desktopLyricsOpen, open),
   publishDesktopLyrics: (frame) => ipcRenderer.send(channels.desktopLyricsFrame, frame),
   onDesktopLyricsVisible: (callback) => {
