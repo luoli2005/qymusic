@@ -41,7 +41,7 @@ export function useLyrics(track: Track | null) {
   const result: Lyrics = local ? {status:'ready',lines:local} : cached ?? (last && last.key === key ? last.result : undefined) ?? {
     status: track?.origin === 'demo' ? 'instrumental' : key && window.desktop?.getPlatformLyrics ? 'loading' : 'unavailable', lines:[],
   };
-  const origin = local ? '本地 LRC' : provider ? originLabel[provider] + '歌词' : '';
+  const origin = local ? (track?.lyricSource === 'edited' ? '本地编辑' : '本地 LRC') : provider ? originLabel[provider] + '歌词' : '';
   const timing = result.lines.some(line => line.words?.length) ? '逐词' : '逐行';
   return {...result, source: origin && result.status === 'ready' ? origin + ' · ' + timing : origin,
     retry: key && window.desktop?.getPlatformLyrics ? () => {setLast(undefined);setAttempt(n => n + 1);} : undefined};

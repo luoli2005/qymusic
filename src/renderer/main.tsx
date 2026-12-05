@@ -30,7 +30,7 @@ import { isQQQualityPreference } from "../shared/playback";
 import { SleepTimer } from './SleepTimer';
 import { DesktopLyricsPublisher } from "./DesktopLyricsPublisher";
 import { Stage } from "./LyricsStage";
-import { parseLrc } from "../shared/lyrics";
+import { LyricsWorkspace } from "./lyric-editor/Workspace";
 import { AccountLibrary } from "./account/AccountLibrary";
 import { readableAccent } from "./player/coverColor";
 import { useCoverColor } from "./useCoverColor";
@@ -125,8 +125,7 @@ function App() {
   const appearance = theme.mode === "system" ? (systemDark ? "dark" : "light") : theme.mode;
   const [message, msg] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lrcRef = useRef<HTMLInputElement>(null);
-  const lrcTarget = useRef<Track | null>(null);
+  const [lyricSubject, setLyricSubject] = useState<Track | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const viewRef = useRef<HTMLElement>(null);
   const close = () => {
@@ -423,8 +422,9 @@ function App() {
   }
   function lyrics(t: Track | null) {
     if (!t) return;
-    lrcTarget.current = t;
-    lrcRef.current?.click();
+    setLyricSubject(t);
+    row(null);
+    setDialog("lyric-editor");
   }
   function nav(id: Page, label: string, icon: string, extra?: React.ReactNode) {
     return (
@@ -1216,11 +1216,10 @@ function App() {
             <button
               onClick={() => {
                 lyrics(rowAction);
-                close();
               }}
             >
               <Icon name="lyrics" />
-              导入同步歌词
+              编辑 / 导入歌词
             </button>
             {(rowAction.origin === "qq" || rowAction.origin === "netease") && (
               <>
@@ -1389,28 +1388,8 @@ function App() {
           </footer>
         </Modal>
       )}
-      <input
-        type="file"
-        accept=".lrc,text/plain"
-        hidden
-        ref={lrcRef}
-        onChange={async (e) => {
-          const file = e.target.files?.[0];
-          const subject = lrcTarget.current;
-          const el = e.target;
-          if (!file || !subject) return;
-          try {
-            if (file.size > 2e6) throw Error("歌词文件太大");
-            const lines = parseLrc(await file.text());
-            if (!lines.length) throw Error("未找到带时间戳的 LRC 歌词");
-            p.addTracks([{ ...subject, lyrics: lines }]);
-            notify("已导入 " + lines.length + " 行同步歌词");
-          } catch (err) {
-            notify(cleanError(err));
-          }
-          el.value = "";
-        }}
-      />
+      {dialog === "lyric-editor" && lyricSubject && <LyricsWorkspace key={lyricSubject.id}
+        track={libraryById.get(lyricSubject.id) ?? lyricSubject} player={p} notify={notify} close={close}/>}
     </div>
   );
 }

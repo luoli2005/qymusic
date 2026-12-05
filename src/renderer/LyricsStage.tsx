@@ -80,7 +80,7 @@ export function Stage({
           </button>}
           {status === "ready" && <button onClick={() => setShowTiming(open => !open)} aria-expanded={showTiming}
             aria-controls="song-lyric-timing">歌词校准</button>}
-          {showLyrics && <button onClick={lyrics}><Icon name="lyrics" size={15}/>导入 LRC</button>}
+          {showLyrics && <button onClick={lyrics}><Icon name="lyrics" size={15}/>编辑歌词</button>}
           {desktopLyrics}
           <button onClick={appearance}><Icon name="settings" size={15}/>外观</button>
           {toggleFullscreen && <button onClick={toggleFullscreen} aria-pressed={fullscreen}>
