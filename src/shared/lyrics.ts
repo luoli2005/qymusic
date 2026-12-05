@@ -1,7 +1,7 @@
 export interface LyricLine {
   time: number;
   text: string;
-  words?: { time: number; text: string }[];
+  words?: { time: number; endTime?: number; text: string }[];
   translation?: string;
 }
 
@@ -61,15 +61,63 @@ export function parseLrc(source: string): LyricLine[] {
   return grouped;
 }
 
-export function platformLines(lrc: string, translation?: string) {
-  const lines = parseLrc(lrc);
-  if (!translation) return lines;
+function addTranslations(lines: LyricLine[], translation?: string) {
+  if (!translation) return;
   const translations = new Map(parseLrc(translation).map(line => [Math.round(line.time * 1000), line.text]));
   for (const line of lines) {
     const match = translations.get(Math.round(line.time * 1000));
     if (match && match !== line.text) line.translation = match;
   }
-  return lines;
+}
+
+// NetEase YRC marks each word with its absolute start and duration in milliseconds.
+function parseNeteaseWords(source: string): LyricLine[] {
+  const lines: LyricLine[] = [];
+  for (const row of source.split(/\r?\n/)) {
+    const header = /^\[(\d{1,8}),(\d{1,8})\]/.exec(row);
+    if (!header) continue;
+    const start = Number(header[1]);
+    const end = start + Number(header[2]);
+    const body = row.slice(header[0].length);
+    const tags = [...body.matchAll(/\((\d{1,8}),(\d{1,8}),\d+\)/g)];
+    if (!tags.length || tags[0].index !== 0) continue;
+    const words = tags.map((tag, i) => ({
+      time: Number(tag[1]) / 1000,
+      endTime: (Number(tag[1]) + Number(tag[2])) / 1000,
+      text: body.slice(tag.index + tag[0].length, tags[i + 1]?.index),
+    })).filter(word => word.text.length > 0);
+    if (!words.length || !words.every((word, i) => word.time >= (i ? words[i-1].time : start / 1000)
+      && word.time <= end / 1000 && word.endTime <= end / 1000 + 0.002)) continue;
+    const text = words.map(word => word.text).join('').trim();
+    if (text) lines.push({ time: start / 1000, text, words });
+  }
+  return lines.sort((a, b) => a.time - b.time);
+}
+
+const comparableText = (text: string) => text.normalize('NFKC').replace(/[\s\p{P}]+/gu, '').toLowerCase();
+
+export function platformLines(lrc: string, translation?: string, wordTiming?: string, wordTranslation?: string) {
+  const lines = parseLrc(lrc);
+  addTranslations(lines, translation);
+  if (!wordTiming) return lines;
+  const timed = parseNeteaseWords(wordTiming);
+  addTranslations(timed, wordTranslation);
+  if (!lines.length) return timed;
+
+  // The two transcripts can contain different credits, timings and cuts. Keep
+  // the ordinary text/translation when a nearby word-timed line cannot be identified.
+  return lines.map((line, i) => {
+    const before = currentLyric(timed, line.time);
+    const nearest = [timed[before], timed[before + 1]].filter(candidate => candidate
+      && Math.abs(candidate.time - line.time) <= 2
+      && (!i || candidate.time > (lines[i-1].time + line.time) / 2)
+      && (i + 1 === lines.length || candidate.time < (line.time + lines[i+1].time) / 2)
+      && comparableText(candidate.text) === comparableText(line.text));
+    if (nearest.length !== 1) return line;
+    const match = nearest[0];
+    return { ...line, time: match.time, words: match.words,
+      ...(match.translation && { translation: match.translation }) };
+  });
 }
 
 export function currentLyric(lines: LyricLine[], position: number) {

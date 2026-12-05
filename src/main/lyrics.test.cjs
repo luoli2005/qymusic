@@ -17,12 +17,24 @@ test('NetEase returns timed originals and translations from a fixed first-party 
     const endpoint = new URL(url);
     assert.equal(endpoint.origin + endpoint.pathname, 'https://music.163.com/api/song/lyric');
     assert.equal(endpoint.searchParams.get('id'), netease.id);
+    assert.equal(endpoint.searchParams.get('yv'), '-1');
+    assert.equal(endpoint.searchParams.get('ytv'), '-1');
     assert.equal(options.credentials, 'omit');
     assert.equal(options.redirect, 'error');
     assert.ok(options.signal instanceof AbortSignal);
     return Response.json({ code: 200, lrc: { lyric: lrc.replace('\n', '\r\n') }, tlyric: { lyric: translation } });
   });
   assert.deepEqual(found, { status: 'ready', lrc, translation });
+});
+
+test('NetEase supplies its optional word-timed transcript and matching translation', async () => {
+  const wordTiming = '[1250,900](1250,400,0)Test (1800,350,0)line';
+  const data = { code: 200, lrc: { lyric: lrc }, yrc: { lyric: wordTiming }, ytlrc: { lyric: translation } };
+  assert.deepEqual(await getPlatformLyrics(netease, json(data)), {
+    status:'ready', lrc, wordTiming, wordTranslation:translation,
+  });
+  data.yrc.lyric = 'unusable';
+  assert.deepEqual(await getPlatformLyrics(netease, json(data)), { status:'ready', lrc });
 });
 
 test('explicit instrumental is distinct from missing lyrics, denial, and an untimed response', async () => {

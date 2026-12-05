@@ -25,7 +25,7 @@ function useLyrics(track: Track) {
     setResult(undefined);
     desktop.getPlatformLyrics({provider, id}).then(data => {
       if (cancelled) return;
-      const lines = data.status === "ready" && data.lrc ? platformLines(data.lrc, data.translation) : [];
+      const lines = data.status === "ready" ? platformLines(data.lrc ?? "", data.translation, data.wordTiming, data.wordTranslation) : [];
       const value: Lyrics = { status: lines.length ? "ready" : data.status === "instrumental" ? "instrumental" : "unavailable", lines };
       if (value.status !== "unavailable") {
         if (remoteLyrics.size >= 24) remoteLyrics.delete(remoteLyrics.keys().next().value!);

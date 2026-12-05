@@ -58,6 +58,7 @@ declare global {
       getTrackArtwork(input: { provider: MusicProvider; id: string }): Promise<string | null>;
       getPlatformLyrics(input: { provider: MusicProvider; id: string }): Promise<{
         status: 'ready' | 'instrumental' | 'unavailable'; lrc?: string; translation?: string;
+        wordTiming?: string; wordTranslation?: string;
       }>;
       resolvePlatformAudio(input: PlatformAudioRequest): Promise<PlatformAudioResult>;
       openQQEngine: QQEngineBridge['openQQEngine'];

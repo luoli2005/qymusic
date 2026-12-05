@@ -42,7 +42,7 @@ async function getPlatformLyrics(input, fetchPage = fetch) {
   const options = { credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(8000) };
   let url;
   if (provider === 'netease' && /^[1-9]\d{0,15}$/.test(id) && Number.isSafeInteger(Number(id))) {
-    url = 'https://music.163.com/api/song/lyric?' + new URLSearchParams({ id, lv: '-1', tv: '-1' });
+    url = 'https://music.163.com/api/song/lyric?' + new URLSearchParams({ id, lv: '-1', tv: '-1', yv: '-1', ytv: '-1' });
   } else if (provider === 'qq' && /^[A-Za-z0-9]{1,64}$/.test(id)) {
     url = 'https://u.y.qq.com/cgi-bin/musicu.fcg';
     options.method = 'POST';
@@ -66,7 +66,12 @@ async function getPlatformLyrics(input, fetchPage = fetch) {
     if (provider === 'netease') {
       if (data.code !== 200 || data.uncollected === true) return unavailable();
       if (data.pureMusic === true) return { status: 'instrumental' };
-      return lyrics(timedText(data.lrc?.lyric), timedText(data.tlyric?.lyric));
+      const original = lyrics(timedText(data.lrc?.lyric), timedText(data.tlyric?.lyric));
+      const words = data.yrc?.lyric;
+      if (original.status === 'instrumental' || typeof words !== 'string' || Buffer.byteLength(words) > MAX_TEXT ||
+          words.includes('\0') || !/^\[\d{1,8},\d{1,8}\]\(\d{1,8},\d{1,8},\d+\).+/m.test(words)) return original;
+      const translated = timedText(data.ytlrc?.lyric);
+      return { ...original, status: 'ready', wordTiming: words, ...(translated && { wordTranslation: translated }) };
     }
     const result = data.lyric?.data;
     if (data.code !== 0 || data.lyric?.code !== 0 || !Number.isSafeInteger(result?.songID) || result.songID <= 0 ||

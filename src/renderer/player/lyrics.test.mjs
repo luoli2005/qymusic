@@ -25,6 +25,25 @@ test("coincident and empty markers do not create unusable rows", () => {
   assert.deepEqual(lines,[{time:2,text:"First\nSecond"}]);
 });
 
+test("YRC uses the supplied word boundaries, keeps unmatched LRC and follows the appropriate translation", () => {
+  const lrc = "[00:02]First line!\n[00:05]Stage credit\n[00:09]Again";
+  const yrc = '[1770,1500](1770,500,0)First (2800,300,0)line\n[9200,600](9200,600,0)Again';
+  const rows = platformLines(lrc, '[00:02]旧译\n[00:09]保留', yrc, '[00:01.77]对时译文');
+  assert.deepEqual(rows[0], {time:1.77,text:'First line!',translation:'对时译文',
+    words:[{time:1.77,endTime:2.27,text:'First '},{time:2.8,endTime:3.1,text:'line'}]});
+  assert.deepEqual(rows[1], {time:5,text:'Stage credit'});
+  assert.equal(rows[2].translation, '保留');
+  assert.equal(platformLines('', undefined, yrc)[1].time, 9.2);
+});
+
+test("an invalid or ambiguous word transcript preserves the ordinary lyric timeline", () => {
+  const original = '[00:02]Echo\n[00:03]Echo';
+  for (const words of ['[2500,500](2500,500,0)Echo','[1900,100](1800,50,0)Echo',
+    '[2000,500](2000,200,0)Other','[2000,100](2000,500,0)Echo']) {
+    assert.deepEqual(platformLines(original, undefined, words), parseLrc(original));
+  }
+});
+
 test("cinema cues show the next line before the first timestamp and no next line after the last", () => {
   const [first, second] = platformLines("[00:02]前两句\n[00:05]最后一句", "[00:02]First line");
   const lines = [first, second];
