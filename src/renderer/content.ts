@@ -34,7 +34,9 @@ export type Theme = {
   density: "comfortable" | "compact";
   motion: boolean;
   stage: "side" | "center" | "cinema";
-  visualStage: "lyrics" | "vinyl" | "spectrum";
+  visualStage: "lyrics" | "vinyl" | "spectrum" | "galaxy" | "ripple";
+  sceneDensity: number;
+  sceneIntensity: number;
   stagePalette: "cover" | "paper" | "night";
   translatedLyrics: boolean;
   sideOrder: "library" | "playlists";
@@ -48,6 +50,8 @@ export const defaultTheme: Theme = {
   motion: true,
   stage: "side",
   visualStage: "lyrics",
+  sceneDensity: 60,
+  sceneIntensity: 65,
   stagePalette: "cover",
   translatedLyrics: true,
   sideOrder: "library",
@@ -65,10 +69,17 @@ export function readTheme(value: unknown): Theme {
     density: o.density === "compact" ? "compact" : "comfortable",
     motion: typeof o.motion === "boolean" ? o.motion : true,
     stage: o.stage === "center" || o.stage === "cinema" ? o.stage : "side",
-    visualStage: o.visualStage === "vinyl" || o.visualStage === "spectrum" ? o.visualStage : "lyrics",
+    visualStage: o.visualStage === "vinyl" || o.visualStage === "spectrum" || o.visualStage === "galaxy" ||
+      o.visualStage === "ripple" ? o.visualStage : "lyrics",
+    sceneDensity: scenePercent(o.sceneDensity, defaultTheme.sceneDensity),
+    sceneIntensity: scenePercent(o.sceneIntensity, defaultTheme.sceneIntensity),
     stagePalette: o.stagePalette === "paper" || o.stagePalette === "night" ? o.stagePalette : "cover",
     translatedLyrics: typeof o.translatedLyrics === "boolean" ? o.translatedLyrics : true,
     sideOrder: o.sideOrder === "playlists" ? "playlists" : "library",
     fontSize: o.fontSize === "large" ? "large" : "normal",
   };
+}
+
+function scenePercent(value: unknown, fallback: number) {
+  return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : fallback;
 }

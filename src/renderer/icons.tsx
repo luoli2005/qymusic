@@ -44,6 +44,8 @@ const paths: Record<string, React.ReactNode> = {
       <path d="M6.5 11.5a5.5 5.5 0 0 1 5-5" />
     </>
   ),
+  sparkles: <><path d="m13 3 1.7 5.3L20 10l-5.3 1.7L13 17l-1.7-5.3L6 10l5.3-1.7z"/><path d="m5 15 .9 2.6L8.5 18l-2.6.9L5 21.5l-.9-2.6L1.5 18l2.6-.4z"/></>,
+  ripples: <><ellipse cx="12" cy="15" rx="9" ry="4.4"/><ellipse cx="12" cy="14" rx="4.2" ry="2.1"/><path d="M12 4s-1.8 2.2-1.8 3.4a1.8 1.8 0 0 0 3.6 0C13.8 6.2 12 4 12 4z"/></>,
   wave: <path d="M3 10v4m4-8v12m5-16v20m5-17v14m4-9v4" />,
   settings: (
     <>

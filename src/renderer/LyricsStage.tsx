@@ -9,9 +9,10 @@ import "./lyric-timing.css";
 
 import { useLyrics } from "./useLyrics";
 import { StageModes, SpectrumStage, VinylStage } from "./VisualStage";
+import { FieldStage } from "./stage-fields";
 
 export function Stage({
-  p, track, theme, close, appearance, toggleTranslation, lyrics, play, seekable, fullscreen, toggleFullscreen, onViewChange, desktopLyrics,
+  p, track, theme, close, appearance, toggleTranslation, lyrics, play, seekable, fullscreen, toggleFullscreen, onViewChange, onSceneSettingsChange, desktopLyrics,
 }: {
   p: Player;
   track: Track;
@@ -25,6 +26,7 @@ export function Stage({
   fullscreen: boolean;
   toggleFullscreen?: () => void;
   onViewChange: (mode: Theme["visualStage"]) => void;
+  onSceneSettingsChange: (patch: Partial<Pick<Theme, "sceneDensity" | "sceneIntensity">>) => void;
   desktopLyrics?: ReactNode;
 }) {
   const { lines, status, source: lyricSource, retry } = useLyrics(track);
@@ -90,7 +92,10 @@ export function Stage({
         <output htmlFor="song-lyric-delay">{delayLabel}</output>
         <button disabled={!delay} onClick={() => saveDelay(0)}>重置</button>
       </div>}
-      {theme.visualStage === "vinyl" ? <VinylStage track={track}/> :
+      {theme.visualStage === "galaxy" || theme.visualStage === "ripple" ?
+        <FieldStage key={theme.visualStage} mode={theme.visualStage} track={track} p={p} theme={theme}
+          onSettingsChange={onSceneSettingsChange}/> :
+        theme.visualStage === "vinyl" ? <VinylStage track={track}/> :
         theme.visualStage === "spectrum" ? <SpectrumStage p={p} track={track} motion={theme.motion} showVinyl={() => onViewChange("vinyl")}/> :
         <div className="stage-main">
         <div className="stage-record">
