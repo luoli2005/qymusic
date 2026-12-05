@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { PlayerController } from './controller';
+import { connectMediaSession } from './mediaSession';
 
 export * from '../../shared/media';
 export { PlayerController };
@@ -15,6 +16,11 @@ export function getPlayer(): PlayerController {
 
 export function usePlayer() {
   const p = getPlayer();
+  useEffect(() => {
+    if (navigator.mediaSession && typeof MediaMetadata !== 'undefined') {
+      return connectMediaSession(p, navigator.mediaSession);
+    }
+  }, [p]);
   const state = useSyncExternalStore(p.subscribe, p.getSnapshot, p.getSnapshot);
   const playbackTrack = state.current?.localFileId
     ? state.library.find(t => t.id === state.current?.localFileId) ?? null : state.current;
