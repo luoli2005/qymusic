@@ -80,7 +80,7 @@ function createStreams(fetchFor, overrides = {}) {
           await response.body?.cancel();
           break;
         }
-        const out = new Headers({'Cache-Control':'no-store'});
+        const out = new Headers({'Cache-Control':'no-store','Access-Control-Allow-Origin':'qyapp://app'});
         for (const key of ['Content-Type','Content-Length','Content-Range','Accept-Ranges']) {
           const value = response.headers.get(key);
           if (value) out.set(key,value);

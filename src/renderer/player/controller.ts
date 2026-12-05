@@ -2,6 +2,7 @@ import { getStorage, initialState, orders, restore, serialize, validTime, type P
 import type { PlaybackOrder, PlayerState, Playlist, PlaylistSource, Track, TrackResolver } from '../../shared/media';
 import { getPageBridge, getProviderBridge, type PlatformAudioResult, type ProviderBridge, type ProviderPageBridge, type ProviderEvent, type ProviderSession, type QQEngineBridge } from './provider.ts';
 import { PlaybackEvidence, type Trigger } from './evidence.ts';
+import { PlaybackVisualization } from './visualization.ts';
 import { isQQQualityPreference, type QQQualityPreference, type QQRendition } from '../../shared/playback.ts';
 
 interface Options {
@@ -107,6 +108,7 @@ export class PlayerController {
   private qqSession: QQSession | null = null;
   private closingProvider: Promise<void> | null = null;
   private media: HTMLAudioElement | null = null;
+  private readonly visualization = new PlaybackVisualization();
   private sourceRequest: AbortController | null = null;
   private playAttempt = 0;
   private wantsPlayback = false;
@@ -137,6 +139,8 @@ export class PlayerController {
   }
 
   getSnapshot = (): PlayerState => this.state;
+  setVisualizationEnabled = (enabled: boolean): void => this.visualization.setEnabled(enabled);
+  readVisualFrame = () => this.visualization.read();
   readPlaybackPosition = (): number => {
     const position = this.media && (this.pendingSeek ?? this.media.currentTime);
     return validTime(position) ? position : this.state.position;
@@ -148,6 +152,7 @@ export class PlayerController {
 
   private update(patch: Partial<PlayerState>, persist = false): void {
     this.state = { ...this.state, ...patch };
+    if (patch.status !== undefined) this.visualization.setMedia(patch.status === 'playing' ? this.media : null);
     for (const listener of this.listeners) listener();
     if (persist) this.save();
   }
@@ -171,6 +176,7 @@ export class PlayerController {
   };
 
   private releaseMedia(): void {
+    this.visualization.setMedia(null);
     this.verification.interrupt();
     this.sourceRequest?.abort();
     this.sourceRequest = null;
@@ -556,6 +562,7 @@ export class PlayerController {
     });
     media.preload = 'auto';
     media.volume = this.state.volume;
+    if (url.startsWith('qymedia://track/') || url.startsWith('qystream://track/')) media.crossOrigin = 'anonymous';
     media.src = url;
     if (!this.state.previewConsentRequired) this.playMedia(media);
   }

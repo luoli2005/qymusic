@@ -25,6 +25,7 @@ export function usePlayer() {
   const playbackTrack = state.current?.localFileId
     ? state.library.find(t => t.id === state.current?.localFileId) ?? null : state.current;
   return { ...state, playbackTrack, readPlaybackPosition: p.readPlaybackPosition,
+    setVisualizationEnabled: p.setVisualizationEnabled, readVisualFrame: p.readVisualFrame,
     playTrack: p.playTrack, resume: p.resume, pause: p.pause, togglePlayback: p.togglePlayback, listenPreview: p.listenPreview,
     next: p.next, previous: p.previous, seek: p.seek, setVolume: p.setVolume, setOrder: p.setOrder,
     setQQQualityPreference: p.setQQQualityPreference,

@@ -42,6 +42,7 @@ test('a platform grant exposes only a local media handle and forwards byte range
   assert.match(grant.url,/^qystream:\/\/track\//);
   const media = await streams.serve(new Request(grant.url,{headers:{Range:'bytes=0-2'}}));
   assert.equal(media.status,206);
+  assert.equal(media.headers.get('Access-Control-Allow-Origin'),'qyapp://app');
   assert.equal(media.headers.get('Content-Range'),'bytes 0-2/250');
   assert.equal(media.headers.has('Set-Cookie'),false);
   assert.deepEqual([...new Uint8Array(await media.arrayBuffer())],[10,20,30]);
