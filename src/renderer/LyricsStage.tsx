@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Icon, ToolButton } from "./icons";
 import { originLabel, time, type Theme } from "./content";
 import { Cover, type Player } from "./panels";
 import { platformSongId } from "./player/controller";
-import { cinemaLyrics, currentLyric, lyricDelayMs, lyricPositionAt, lyricSeekPosition, maxLyricDelayMs, platformLines, type LyricLine } from "../shared/lyrics";
+import { cinemaLyrics, lyricDelayMs, lyricPositionAt, lyricSeekPosition, maxLyricDelayMs, platformLines, type LyricLine } from "../shared/lyrics";
+import { LyricReader, TimedLyricText } from "./stage-lyrics";
 import type { Track } from "./player";
 import "./lyric-timing.css";
 
@@ -65,10 +66,8 @@ export function Stage({
   const delay = dragDelay ?? savedDelay;
   const lyricPosition = lyricPositionAt(p.position, delay);
   const cinema = theme.stage === "cinema";
-  const current = cinema ? -1 : currentLyric(lines, lyricPosition);
   const cue = cinema ? cinemaLyrics(lines, lyricPosition) : null;
   const translated = lines.some(line => line.translation);
-  const scroller = useRef<HTMLDivElement>(null);
   const duration = p.duration || track.duration || 0;
   const nextPosition = cue?.next ? lyricSeekPosition(cue.next.time, delay, duration) : null;
   const delayLabel = delay === 0 ? "原始时间" : (delay < 0 ? "提前 " : "延后 ") + (Math.abs(delay) / 1000).toFixed(1) + " 秒";
@@ -78,14 +77,6 @@ export function Stage({
     setDragDelay(null);
     if (next !== savedDelay) p.addTracks([{ ...track, lyricDelayMs: next }]);
   }
-  useLayoutEffect(() => {
-    const view = scroller.current;
-    const item = view?.querySelector<HTMLElement>('[aria-current="true"]');
-    if (!view || !item) return;
-    const top = item.offsetTop - (view.clientHeight - item.offsetHeight) / 2;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    view.scrollTo({top, behavior: theme.motion && !reduced ? "smooth" : "instant"});
-  }, [current, lines, theme.translatedLyrics, theme.stage, theme.stagePalette, theme.fontSize, theme.motion]);
 
   return (
     <section className={"stage " + theme.stage + " palette-" + theme.stagePalette}
@@ -135,9 +126,7 @@ export function Stage({
           {status === "ready" && cue ? (
             <div className="cinema-cues" aria-label="影院歌词">
               <div className="cinema-active" aria-current={cue.active ? "true" : undefined}>
-                <span className="verse-text">{cue.active?.words
-                  ? cue.active.words.map((word, n) => <span key={n} className={lyricPosition < word.time ? "word-ahead" : ""}>{word.text}</span>)
-                  : cue.active?.text || "前奏"}</span>
+                {cue.active ? <TimedLyricText line={cue.active} position={lyricPosition}/> : <span className="verse-text">前奏</span>}
                 {theme.translatedLyrics && cue.active?.translation &&
                   <small className="verse-translation">{cue.active.translation}</small>}
               </div>
@@ -148,24 +137,8 @@ export function Stage({
               <div className="lyric-source">{source}</div>
             </div>
           ) : status === "ready" ? (
-            <>
-              <div className="lyric-source">{source}</div>
-              <div className="verse lyric-scroll" aria-label="同步歌词" ref={scroller}>
-                {lines.map((line, i) => {
-                  const target = lyricSeekPosition(line.time, delay, duration);
-                  return (
-                    <button key={i} className={i === current ? "now" : ""} aria-current={i === current}
-                      disabled={!seekable || target === null} onClick={() => target !== null && p.seek(target)}
-                      title={target === null ? "超出音频时长" : "跳到 " + time(target)}>
-                      <span className="verse-text">{i === current && line.words
-                        ? line.words.map((word, n) => <span key={n} className={lyricPosition < word.time ? "word-ahead" : ""}>{word.text}</span>)
-                        : line.text}</span>
-                      {theme.translatedLyrics && line.translation && <small className="verse-translation">{line.translation}</small>}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
+            <LyricReader lines={lines} position={lyricPosition} source={source} theme={theme}
+              delay={delay} duration={duration} onSeek={seekable ? p.seek : undefined}/>
           ) : (
             <div className="verse verse-empty" role="status">
               <Icon name={status === "instrumental" ? "wave" : "lyrics"} size={26}/>
