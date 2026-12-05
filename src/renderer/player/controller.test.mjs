@@ -65,6 +65,73 @@ test('the lyric clock waits for confirmed QQ engine positions after a seek', asy
   assert.equal(player.readPlaybackPosition(), 12.1);
 });
 
+test('coarse QQ reports drive the long QRC word on the display clock only', async t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const { player, emit, view } = qqPlayer({ openQQEngine: async () => ({ status: 'full', duration: 98 }) });
+  player.playTrack({ ...qqSong, duration: 98 });
+  await settled();
+  const word = { start: 59.155, end: 60.654 };
+  const frames = [];
+  for (let ms = 0; ms <= 1650; ms += 50) {
+    now = ms;
+    if (ms % 300 === 0) emit('playing', { position: ms < 1000 ? 59 : 60, duration: 98, observation: 'web-audio' });
+    const time = player.readPlaybackPosition();
+    if (time >= word.start && time < word.end) frames.push((time - word.start) / (word.end - word.start));
+    assert.equal(view().position, ms < 1200 ? 59 : 60);
+  }
+  assert.ok(new Set(frames).size >= 24);
+  assert.ok(frames.every((n, index) => !index || n >= frames[index - 1]));
+  assert.equal(view().sourceVerified, false);
+
+  player.pause();
+  const held = player.readPlaybackPosition();
+  now += 5000;
+  emit('paused', { position: 60, duration: 98, observation: 'web-audio' });
+  assert.equal(player.readPlaybackPosition(), held);
+  player.resume();
+  assert.equal(player.readPlaybackPosition(), held);
+  emit('playing', { position: 60, duration: 98, observation: 'web-audio' });
+  now += 100;
+  assert.ok(player.readPlaybackPosition() > held);
+  player.seek(11.8);
+  emit('playing', { position: 60, duration: 98, observation: 'web-audio' });
+  now += 500;
+  assert.equal(player.readPlaybackPosition(), 60);
+  emit('playing', { position: 12, duration: 98, observation: 'web-audio' });
+  now += 150;
+  assert.equal(player.readPlaybackPosition(), 12.15);
+  player.playTrack(first);
+  await settled();
+  assert.equal(player.readPlaybackPosition(), 0);
+});
+
+test('QQ lyrics freeze when reports go stale, respect track end and prefer precise media observations', async t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const { player, emit } = qqPlayer();
+  player.playTrack(qqSong);
+  await settled();
+  const sample = (position, state = 'playing') => emit(state, { position, observation: 'web-audio' });
+  sample(7);
+  now = 2500;
+  assert.equal(player.readPlaybackPosition(), 7.6);
+  sample(7); // A suspended renderer receives a fresh heartbeat.
+  assert.equal(player.readPlaybackPosition(), 7.6);
+  now += 5000;
+  assert.equal(player.readPlaybackPosition(), 7.999);
+  sample(15, 'paused');
+  now += 5000;
+  assert.equal(player.readPlaybackPosition(), 15);
+  player.resume();
+  emit('playing', { position: 21.754, observation: 'media-element' });
+  now += 250;
+  assert.equal(player.readPlaybackPosition(), 21.754);
+  sample(40);
+  now += 300;
+  assert.equal(player.readPlaybackPosition(), 40);
+});
+
 test('QQ engine routes transport and advances to a local recording on a verified natural end', async () => {
   const { player, view, media, commands, emit } = qqPlayer();
   player.playTrack(qqSong, [qqSong, first]);

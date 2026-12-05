@@ -3,6 +3,7 @@ import type { PlaybackOrder, PlayerState, Playlist, PlaylistSource, Track, Track
 import { getPageBridge, getProviderBridge, type PlatformAudioResult, type ProviderBridge, type ProviderPageBridge, type ProviderEvent, type ProviderSession, type QQEngineBridge } from './provider.ts';
 import { PlaybackEvidence, type Trigger } from './evidence.ts';
 import { PlaybackVisualization } from './visualization.ts';
+import { QQLyricClock } from './qqClock.ts';
 import { isQQQualityPreference, type QQQualityPreference, type QQRendition } from '../../shared/playback.ts';
 
 interface Options {
@@ -106,6 +107,7 @@ export class PlayerController {
   private readonly unsubscribeProvider?: () => void;
   private providerSession: ProviderSession | null = null;
   private qqSession: QQSession | null = null;
+  private readonly qqLyricClock = new QQLyricClock();
   private closingProvider: Promise<void> | null = null;
   private media: HTMLAudioElement | null = null;
   private readonly visualization = new PlaybackVisualization();
@@ -143,7 +145,11 @@ export class PlayerController {
   readVisualFrame = () => this.visualization.read();
   readPlaybackPosition = (): number => {
     const position = this.media && (this.pendingSeek ?? this.media.currentTime);
-    return validTime(position) ? position : this.state.position;
+    if (validTime(position)) return position;
+    const { position: reported, duration } = this.state;
+    if (!this.qqSession) return reported;
+    const display = this.qqLyricClock.read(reported);
+    return duration > 0 ? Math.min(display, duration) : display;
   };
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -152,7 +158,10 @@ export class PlayerController {
 
   private update(patch: Partial<PlayerState>, persist = false): void {
     this.state = { ...this.state, ...patch };
-    if (patch.status !== undefined) this.visualization.setMedia(patch.status === 'playing' ? this.media : null);
+    if (patch.status !== undefined) {
+      this.visualization.setMedia(patch.status === 'playing' ? this.media : null);
+      if (patch.status !== 'playing') this.qqLyricClock.hold();
+    }
     for (const listener of this.listeners) listener();
     if (persist) this.save();
   }
@@ -176,6 +185,7 @@ export class PlayerController {
   };
 
   private releaseMedia(): void {
+    this.qqLyricClock.reset();
     this.visualization.setMedia(null);
     this.verification.interrupt();
     this.sourceRequest?.abort();
@@ -379,6 +389,7 @@ export class PlayerController {
     }
     if (event.state === 'playing') {
       if (!this.wantsPlayback) { void this.qqCommand('pause'); return; }
+      if (validTime(event.position)) this.qqLyricClock.observe(event.position, event.observation === 'web-audio', true);
       session.started = true;
       this.verification.playing('qq', 'qq-engine', event.position ?? this.state.position, session.rangeUnknown ? undefined : event.duration);
       this.update({ ...patch, status: 'playing', actualOrigin: 'qq', providerStatus: session.preview ? 'preview' : session.rangeUnknown ? 'streaming' : 'observed',
@@ -386,6 +397,7 @@ export class PlayerController {
       if (Date.now() - this.savedAt > 15000) this.save();
     } else if (event.state === 'paused') {
       if (this.wantsPlayback && !session.started) return;
+      if (validTime(event.position)) this.qqLyricClock.observe(event.position, event.observation === 'web-audio', false);
       if (this.state.status === 'paused' && (Object.keys(patch) as (keyof PlayerState)[]).every(key => patch[key] === this.state[key])) return;
       session.started = false;
       this.wantsPlayback = false;
@@ -692,6 +704,7 @@ export class PlayerController {
     const position = this.state.duration ? Math.min(seconds, this.state.duration) : seconds;
     this.verification.seek(position);
     if (this.qqSession) {
+      this.qqLyricClock.seek(this.state.position, position);
       if (this.qqSession.ready) void this.qqCommand('seek', position);
       else this.pendingSeek = position;
       return;
