@@ -46,9 +46,12 @@ export function TimedLyricText({ line, readPosition, playing }: { line: LyricLin
   return <span className="verse-text" dir="auto">{words.map((word, index) => {
     const active = index === current && (word.endTime === undefined || position < word.endTime);
     if (active && word.endTime !== undefined && word.endTime > word.time) {
-      const fill = (position - word.time) / (word.endTime - word.time);
+      const duration = word.endTime - word.time;
+      const fill = Math.max(0, Math.min(1, (position - word.time) / duration));
+      // Follow the note's own clock. Seeking or pausing holds the same pose.
+      const lift = Math.sin(Math.PI * fill) * Math.min(1, Math.max(0, (duration - 0.5) / 0.6));
       return <span key={index} className="word-current word-fill"
-        style={{ "--word-fill": `${(fill * 100).toFixed(2)}%` } as CSSProperties}>{word.text}</span>;
+        style={{ "--word-fill": `${(fill * 100).toFixed(2)}%`, "--word-lift": `${(-0.086 * lift).toFixed(4)}em` } as CSSProperties}>{word.text}</span>;
     }
     return <span key={index} className={index > current ? "word-ahead" : active ? "word-current" : undefined}>{word.text}</span>;
   })}</span>;

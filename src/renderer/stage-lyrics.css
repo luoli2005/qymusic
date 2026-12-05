@@ -38,6 +38,8 @@
 .stage .verse-text:dir(rtl) { --word-direction: to left; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .motion .stage .word-fill {
+    position: relative;
+    top: var(--word-lift, 0);
     background-image: linear-gradient(var(--word-direction, to right),
       var(--stage-focus) var(--word-fill), var(--stage-muted) var(--word-fill));
     background-clip: text;
