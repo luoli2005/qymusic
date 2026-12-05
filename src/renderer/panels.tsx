@@ -1,13 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Icon, ToolButton } from "./icons";
 import {
-  defaultTheme,
   originLabel,
-  readTheme,
   time,
   type Theme,
 } from "./content";
 import { usePlayer, type Track } from "./player";
+import { ThemePresets } from "./ThemePresets";
 import { sharedTrack } from "./player/platformTrack";
 
 export type Player = ReturnType<typeof usePlayer>;
@@ -396,7 +395,6 @@ export function Preferences({
 }) {
   const set = <K extends keyof Theme>(k: K, v: Theme[K]) =>
     onTheme({ ...theme, [k]: v });
-  const file = useRef<HTMLInputElement>(null);
   const accentNames = { peach: "珊瑚", mint: "薄荷", violet: "丁香" };
   const manualName = accentNames[theme.accent];
   const previewLabel = !theme.followCover ? manualName : coverStatus === "ready" ? "当前封面取色"
@@ -510,58 +508,7 @@ export function Preferences({
             <i />
           </button>
         </div>
-        <div className="theme-files">
-          <button className="quiet" onClick={() => file.current?.click()}>
-            导入主题
-          </button>
-          <button
-            className="quiet"
-            onClick={() => {
-              const url = URL.createObjectURL(
-                new Blob([JSON.stringify({ version: 1, theme }, null, 2)], {
-                  type: "application/json",
-                }),
-              );
-              const a = document.createElement("a");
-              a.href = url;
-              a.download = "shipin-theme.json";
-              a.click();
-              setTimeout(() => URL.revokeObjectURL(url), 2000);
-            }}
-          >
-            导出主题
-          </button>
-          <button
-            className="textbutton"
-            onClick={() => {
-              onTheme(defaultTheme);
-              notify("已恢复默认外观");
-            }}
-          >
-            恢复默认
-          </button>
-        </div>
-        <input
-          hidden
-          ref={file}
-          type="file"
-          accept=".json,application/json"
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            try {
-              if (f.size > 65536) throw Error();
-              const d = JSON.parse(await f.text());
-              if (d.version !== 1 || !d.theme || typeof d.theme !== "object")
-                throw Error();
-              onTheme(readTheme(d.theme));
-              notify("主题已导入");
-            } catch {
-              notify("无法读取这个主题文件");
-            }
-            e.target.value = "";
-          }}
-        />
+        <ThemePresets theme={theme} onTheme={onTheme} notify={notify}/>
       </div>
     </Modal>
   );
