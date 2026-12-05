@@ -10,3 +10,8 @@
 .queue-confirm .quiet { padding-inline: 8px; }
 .queueitem .tool { flex: 0 0 23px; }
 .queuepanel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.queue-crossfade { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 12px; font-size: .83em; }
+.queue-crossfade label { display: inline-flex; align-items: center; gap: 6px; }
+.queue-crossfade input { accent-color: var(--accent); }
+.queue-crossfade select { color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 5px; padding: 4px; }

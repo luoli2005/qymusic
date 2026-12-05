@@ -47,7 +47,7 @@ export function validTime(value: unknown): value is number {
 
 export function initialState(): PlayerState {
   return { library: [], queue: [], nextUpIds: [], current: null, favorites: [], playlists: [],
-    status: 'idle', position: 0, duration: 0, volume: 0.8, order: 'sequence', error: null, storageError: null,
+    status: 'idle', position: 0, duration: 0, volume: 0.8, crossfadeEnabled: false, crossfadeSeconds: 4, order: 'sequence', error: null, storageError: null,
     qqQualityPreference: 'auto', requestedQQQuality: null, rendition: null, nominalBitrate: null,
     actualOrigin: null, playbackMethod: null, bitrate: null, codec: null,
     providerStatus: 'none', sourceVerified: false, previewConsentRequired: false, providerControlNotice: null };
@@ -90,6 +90,8 @@ export function restore(json: string | null): PlayerState {
     favorites: uniqueIds(data.favorites, ids), status: current ? 'paused' : 'idle',
     order: orders.includes(data.order) ? data.order : initial.order,
     qqQualityPreference: isQQQualityPreference(data.qqQualityPreference) ? data.qqQualityPreference : initial.qqQualityPreference,
+    crossfadeEnabled: data.crossfadeEnabled === true,
+    crossfadeSeconds: validTime(data.crossfadeSeconds) ? Math.max(1, Math.min(12, Math.round(data.crossfadeSeconds))) : 4,
     volume: validTime(data.volume) ? Math.min(1, data.volume) : initial.volume,
     position: current?.id === data.currentId && validTime(data.position) ? data.position : 0,
     duration: validTime(current?.duration) ? current.duration : 0 };
@@ -103,5 +105,5 @@ export function serialize(s: PlayerState): string {
   });
   return JSON.stringify({ version: 1, library, queue: s.queue.map(t => t.id), nextUpIds: s.nextUpIds,
     currentId: s.current?.id, favorites: s.favorites, playlists: s.playlists,
-    position: s.position, order: s.order, volume: s.volume, qqQualityPreference: s.qqQualityPreference });
+    position: s.position, order: s.order, volume: s.volume, crossfadeEnabled: s.crossfadeEnabled, crossfadeSeconds: s.crossfadeSeconds, qqQualityPreference: s.qqQualityPreference });
 }

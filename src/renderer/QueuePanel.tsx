@@ -40,6 +40,13 @@ export function QueuePanel({ player, onClose }: { player: Player; onClose: () =>
     <header><h2>播放队列 <small>{words ? rows.length + " / " : ""}{queue.length}</small></h2>
       <ToolButton name="close" label="关闭队列" onClick={onClose}/>
     </header>
+    <div className="queue-crossfade">
+      <label title="在曲终前叠入下一首，可预载的音源支持此效果"><input type="checkbox" checked={player.crossfadeEnabled} onChange={e => player.setCrossfadeEnabled(e.target.checked)}/>交叉淡化</label>
+      <label>过渡时长 <select aria-label="交叉淡化时长" value={player.crossfadeSeconds}
+        onChange={e => player.setCrossfadeSeconds(Number(e.target.value))}>
+        {Array.from({length:12}, (_, i) => <option value={i + 1} key={i}>{i + 1} 秒</option>)}
+      </select></label>
+    </div>
     {queue.length > 0 && <>
       <div className="queue-search"><Icon name="search" size={15}/>
         <input ref={input} type="search" aria-label="查找队列曲目" placeholder="查找曲名、艺人、专辑或来源"

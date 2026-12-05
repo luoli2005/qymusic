@@ -35,36 +35,39 @@ export interface EvidenceEntry extends Attempt {
 const positive = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
 
 export class PlaybackEvidence {
-  private entries: EvidenceEntry[] = [];
-  private listeners = new Set<() => void>();
+  private journal = { entries: [] as EvidenceEntry[], listeners: new Set<() => void>(), counter: 0, serial: 0 };
   private attempt: Attempt | null = null;
-  private counter = 0;
-  private serial = 0;
   private lastState: 'idle' | 'playing' | 'paused' | 'manual' = 'idle';
   private lastSample: { position: number; clock: number } | null = null;
   private readonly simulated: boolean;
   private readonly now: () => number;
 
   constructor(simulated: boolean, now = () => performance.now() / 1000) { this.simulated = simulated; this.now = now; }
-  getSnapshot = (): EvidenceEntry[] => this.entries;
+  concurrentAttempt(): PlaybackEvidence {
+    const attempt = new PlaybackEvidence(this.simulated, this.now);
+    attempt.journal = this.journal;
+    return attempt;
+  }
+
+  getSnapshot = (): EvidenceEntry[] => this.journal.entries;
   subscribe = (fn: () => void): (() => void) => {
-    this.listeners.add(fn);
-    return () => { this.listeners.delete(fn); };
+    this.journal.listeners.add(fn);
+    return () => { this.journal.listeners.delete(fn); };
   };
 
   private add(event: EvidenceEvent, finding: Finding, extra: Pick<EvidenceEntry, 'reason' | 'endSignal'> = {}): void {
     if (!this.attempt) return;
-    const row: EvidenceEntry = { ...this.attempt, ...extra, event, finding, sequence: ++this.serial,
+    const row: EvidenceEntry = { ...this.attempt, ...extra, event, finding, sequence: ++this.journal.serial,
       observedSeconds: Math.round(this.attempt.observedSeconds * 100) / 100, timestamp: new Date().toISOString() };
-    this.entries = [...this.entries.slice(-99), row];
-    for (const fn of this.listeners) fn();
+    this.journal.entries = [...this.journal.entries.slice(-99), row];
+    for (const fn of this.journal.listeners) fn();
   }
 
   begin(track: Track, position: number, trigger: Trigger): void {
     this.lastSample = null;
     this.lastState = 'idle';
     this.attempt = {
-      attemptId: ++this.counter, trigger, trackId: track.id, title: track.title, artist: track.artist,
+      attemptId: ++this.journal.counter, trigger, trackId: track.id, title: track.title, artist: track.artist,
       requestedOrigin: track.origin, actualOrigin: null, expectedSeconds: positive(track.duration) ? track.duration : null,
       expectedFrom: positive(track.duration) ? 'track-metadata' : 'unknown', mediaSeconds: null,
       positionSeconds: position, observedSeconds: 0, discontinuous: position > 1.5, evidenceSource: 'none', preview: false,

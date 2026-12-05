@@ -1,6 +1,7 @@
 import { getStorage, initialState, orders, restore, serialize, validTime, type PlayerStorage } from './storage.ts';
 import type { PlaybackOrder, PlayerState, Playlist, PlaylistSource, Track, TrackResolver } from '../../shared/media';
 import { getPageBridge, getProviderBridge, type PlatformAudioResult, type ProviderBridge, type ProviderPageBridge, type ProviderEvent, type ProviderSession, type QQEngineBridge } from './provider.ts';
+import { Crossfade, nativeMediaSource, releaseDeck, validStreamURL, type FadeSource } from './crossfade.ts';
 import { nextRequests, pendingStart, shuffledPending } from './queue.ts';
 import { PlaybackEvidence, type Trigger } from './evidence.ts';
 import { PlaybackVisualization } from './visualization.ts';
@@ -95,7 +96,10 @@ function removePlaylistTracks(playlist: Playlist, ids: Set<string>): Playlist {
 }
 
 export class PlayerController {
-  readonly verification: PlaybackEvidence;
+  private activeEvidence: PlaybackEvidence;
+  get verification(): PlaybackEvidence { return this.activeEvidence; }
+  private readonly crossfade: Crossfade;
+  private shuffleCandidate?: string;
   private state: PlayerState;
   private listeners = new Set<() => void>();
   private readonly storage: PlayerStorage;
@@ -123,11 +127,13 @@ export class PlayerController {
   private storageReadable = true;
 
   constructor(options: Options = {}) {
-    this.verification = new PlaybackEvidence(!!(options.createAudio || options.provider || options.resolveTrack));
+    this.activeEvidence = new PlaybackEvidence(!!(options.createAudio || options.provider || options.resolveTrack));
     this.storage = options.storage ?? getStorage();
     this.createAudio = options.createAudio ?? (() => new Audio());
     this.resolveTrack = options.resolveTrack ?? defaultResolver;
     this.random = options.random ?? Math.random;
+    this.crossfade = new Crossfade(this.createAudio, this.fadeSource, () => this.verification.concurrentAttempt(),
+      () => this.state.crossfadeSeconds, () => this.state.volume);
     const bridge = options.provider ?? getProviderBridge();
     this.provider = getPageBridge(bridge);
     if (bridge?.openQQEngine && bridge.controlQQEngine && bridge.onProviderPlayback) this.qqEngine = bridge as QQEngineBridge;
@@ -164,6 +170,11 @@ export class PlayerController {
       if (patch.status !== 'playing') this.qqLyricClock.hold();
     }
     for (const listener of this.listeners) listener();
+    const staged = this.crossfade?.target;
+    if (staged && (patch.queue || patch.order || patch.nextUpIds)) {
+      const next = this.upcoming(true);
+      if (next?.id !== staged.id || next?.localFileId !== staged.localFileId || next?.url !== staged.url) this.crossfade.cancel(true);
+    }
     if (persist) this.save();
   }
 
@@ -185,6 +196,8 @@ export class PlayerController {
   };
 
   private releaseMedia(): void {
+    this.crossfade.cancel();
+    this.shuffleCandidate = undefined;
     this.qqLyricClock.reset();
     this.visualization.setMedia(null);
     this.verification.interrupt();
@@ -195,11 +208,7 @@ export class PlayerController {
     this.pendingSeek = null;
     const previous = this.media;
     this.media = null;
-    if (previous) {
-      previous.pause();
-      previous.removeAttribute('src');
-      previous.load();
-    }
+    if (previous) releaseDeck(previous);
     const session = this.qqSession || this.providerSession;
     const control = this.qqSession ? this.qqEngine?.controlQQEngine.bind(this.qqEngine) : this.provider?.controlProvider.bind(this.provider);
     this.providerSession = null;
@@ -289,8 +298,7 @@ export class PlayerController {
   private attachPlatformStream(result: PlatformAudioResult, track: Track, request: AbortController, acceptPreview: boolean): void {
     if (this.sourceRequest !== request) return;
     if (result.status === 'unavailable' || !result.url) throw new Error(result.message || '平台暂未提供可播放的音频。');
-    const url = new URL(result.url);
-    if (url.protocol !== 'qystream:' || url.host !== 'track' || url.username || url.password || url.pathname.length < 2) {
+    if (!validStreamURL(result.url)) {
       throw new Error('音源地址无效，请重新播放。');
     }
     const preview = result.status === 'preview' || shorterThanCatalogue(result.duration, track.duration);
@@ -510,10 +518,40 @@ export class PlayerController {
     }
   };
 
-  private attach(url: string, request: AbortController, stream?: { preview: boolean; acceptPreview: boolean; expectedDuration?: number }): void {
+  private fadeSource = async (track: Track, signal: AbortSignal): Promise<FadeSource | null> => {
+    const recording = track.localFileId ? this.state.library.find(t => t.id === track.localFileId && t.origin === 'local') : track;
+    if (!recording || signal.aborted) return null;
+    if (recording.origin === 'qq' || recording.origin === 'netease') {
+      const id = platformSongId(track);
+      if (!id || !this.resolvePlatformAudio) return null;
+      const preference = recording.origin === 'qq' ? this.state.qqQualityPreference : undefined;
+      const stream = await this.resolvePlatformAudio({ provider: recording.origin, id, duration: track.duration, ...(preference && { quality: preference }) });
+      if (signal.aborted || stream.status !== 'full' || !stream.url || !validStreamURL(stream.url) || shorterThanCatalogue(stream.duration, track.duration)) return null;
+      return { recording, stream, preference, url: stream.url };
+    }
+    if (!track.localFileId && (recording.availability === 'preview' || recording.availability === 'unavailable')) return null;
+    const url = await this.resolveTrack(recording, signal);
+    return url && !signal.aborted ? { recording, url } : null;
+  };
+
+  setCrossfadeEnabled = (enabled: boolean): void => {
+    if (enabled === this.state.crossfadeEnabled) return;
+    this.crossfade.cancel(true);
+    this.update({ crossfadeEnabled: enabled }, true);
+  };
+
+  setCrossfadeSeconds = (seconds: number): void => {
+    if (!Number.isFinite(seconds)) return;
+    const value = Math.max(1, Math.min(12, Math.round(seconds)));
+    if (value === this.state.crossfadeSeconds) return;
+    this.crossfade.cancel(true);
+    this.update({ crossfadeSeconds: value }, true);
+  };
+
+  private attach(url: string, request: AbortController, stream?: { preview: boolean; acceptPreview: boolean; expectedDuration?: number }, prepared?: HTMLAudioElement): void {
     if (this.sourceRequest !== request) return;
     if (!url) { this.fail('当前来源没有提供可播放的音频。'); return; }
-    const media = this.createAudio();
+    const media = prepared ?? this.createAudio();
     this.media = media;
     const on = (event: string, fn: (event: Event) => void) => {
       media.addEventListener(event, e => { if (this.media === media) fn(e); });
@@ -540,16 +578,23 @@ export class PlayerController {
     on('durationchange', syncDuration);
     on('canplay', () => { if (this.pendingSeek !== null) this.applySeek(media); });
     on('playing', () => { if (this.wantsPlayback) this.playing(); });
-    on('waiting', () => { if (this.wantsPlayback) this.update({ status: 'loading' }); });
+    on('waiting', () => { if (this.wantsPlayback) { this.crossfade.hold(); this.update({ status: 'loading' }); } });
     on('pause', () => {
       if (media.paused && !media.ended && this.state.status === 'playing') {
         this.wantsPlayback = false;
+        this.crossfade.hold();
         this.verification.paused(media.currentTime, media.duration);
         this.update({ status: 'paused' }, true);
       }
     });
     on('timeupdate', () => {
       this.verification.sample(media.currentTime, media.duration);
+      const fade = this.state.crossfadeSeconds;
+      if (this.state.crossfadeEnabled && this.wantsPlayback && !media.paused && !media.ended && !stream?.preview && this.state.status === 'playing' &&
+          media.duration - media.currentTime <= fade + 4 && media.duration > media.currentTime) {
+        const target = this.upcoming(true);
+        if (target) this.crossfade.prepare(target, media);
+      }
       if (this.pendingSeek === null && validTime(media.currentTime) && this.state.position !== media.currentTime) {
         this.update({ position: media.currentTime });
         if (Date.now() - this.savedAt > 15000) this.save();
@@ -573,10 +618,9 @@ export class PlayerController {
       this.fail(code === 2 ? '音频读取中断，请检查连接后重试。'
         : code === 4 ? '找不到可播放的音频，或当前格式不受支持。' : '无法读取这首歌，请检查文件后重试。');
     });
-    media.preload = 'auto';
     media.volume = this.state.volume;
-    if (url.startsWith('qymedia://track/') || url.startsWith('qystream://track/')) media.crossOrigin = 'anonymous';
-    media.src = url;
+    if (prepared) { syncDuration(); this.playing(); return; }
+    nativeMediaSource(media, url);
     if (!this.state.previewConsentRequired) this.playMedia(media);
   }
 
@@ -598,6 +642,7 @@ export class PlayerController {
   }
 
   private playing(): void {
+    this.crossfade.resume();
     const current = this.state.current!;
     const direct = this.state.playbackMethod === 'platform-stream';
     this.verification.playing(current.localFileId ? 'local' : current.origin, direct ? 'official-stream' : 'html-audio',
@@ -615,6 +660,7 @@ export class PlayerController {
   };
 
   pause = (): void => {
+    this.crossfade.hold();
     this.wantsPlayback = false;
     this.playAttempt++;
     if (this.qqSession) {
@@ -632,7 +678,7 @@ export class PlayerController {
     if (!this.media) this.releaseMedia();
     this.media?.pause();
     if (this.media) this.verification.paused(this.media.currentTime, this.media.duration);
-    if (this.state.current && this.state.status !== 'error') this.update({ status: 'paused' }, true);
+    if (this.state.current && this.state.status !== 'error') this.update({ status: 'paused', position: this.readPlaybackPosition() }, true);
   };
 
   resume = (): void => {
@@ -703,6 +749,7 @@ export class PlayerController {
   seek = (seconds: number): void => {
     if (!this.state.current || !validTime(seconds)) return;
     const position = this.state.duration ? Math.min(seconds, this.state.duration) : seconds;
+    this.crossfade.cancel();
     this.verification.seek(position);
     if (this.qqSession) {
       this.qqLyricClock.seek(this.state.position, position);
@@ -720,53 +767,73 @@ export class PlayerController {
   setVolume = (value: number): void => {
     if (!Number.isFinite(value)) return;
     const volume = Math.max(0, Math.min(value, 1));
-    if (this.media) this.media.volume = volume;
-    if (this.qqSession?.ready) void this.qqCommand('volume', volume);
     this.update({ volume }, true);
+    if (this.media && !this.crossfade.applyVolume()) this.media.volume = volume;
+    if (this.qqSession?.ready) void this.qqCommand('volume', volume);
   };
 
   setOrder = (order: PlaybackOrder): void => {
-    if (!orders.includes(order)) return;
+    if (!orders.includes(order) || this.state.order === order) return;
+    this.crossfade.cancel(true);
     this.resetShuffle();
     this.update({ order }, true);
   };
 
   setQQQualityPreference = (preference: QQQualityPreference): void => {
     if (isQQQualityPreference(preference) && preference !== this.state.qqQualityPreference) {
+      this.crossfade.cancel(true);
       this.update({ qqQualityPreference: preference }, true);
     }
   };
 
   private resetShuffle(): void {
+    this.shuffleCandidate = undefined;
     this.shuffleHistory = [];
     this.shuffleVisited.clear();
+  }
+
+  private upcoming(ended: boolean): Track | undefined {
+    const { current, queue, order, nextUpIds } = this.state;
+    const index = queue.findIndex(t => t.id === current?.id);
+    if (nextUpIds.length) return queue[index + 1];
+    if (ended && order === 'repeat-one') return current ?? queue[0];
+    if (order === 'shuffle') {
+      const other = queue.filter(t => t.id !== current?.id);
+      const unseen = other.filter(t => !this.shuffleVisited.has(t.id));
+      const choices = unseen.length ? unseen : other;
+      const target = choices.find(t => t.id === this.shuffleCandidate) ?? choices[Math.floor(this.random() * choices.length)] ?? queue[0];
+      this.shuffleCandidate = target?.id;
+      return target;
+    }
+    return queue[index + 1] ?? (order === 'repeat-all' || order === 'repeat-one' ? queue[0] : undefined);
   }
 
   private advance(ended: boolean): void {
     const { current, queue, order } = this.state;
     if (!queue.length) return;
-    const index = queue.findIndex(t => t.id === current?.id);
-    let target: Track | undefined;
-    if (this.state.nextUpIds.length) {
-      target = queue[index + 1];
-      if (order === 'shuffle' && current) {
-        this.shuffleVisited.add(current.id);
-        this.shuffleHistory.push(current.id);
-      }
-    } else if (ended && order === 'repeat-one') target = current ?? queue[0];
-    else if (order === 'shuffle') {
-      if (current) this.shuffleVisited.add(current.id);
-      let choices = queue.filter(t => !this.shuffleVisited.has(t.id));
-      if (!choices.length) {
-        this.shuffleVisited.clear();
-        if (current) this.shuffleVisited.add(current.id);
-        choices = queue.filter(t => t.id !== current?.id);
-      }
-      target = choices[Math.floor(this.random() * choices.length)] ?? queue[0];
-      if (current && current.id !== target.id) this.shuffleHistory.push(current.id);
-    } else if (index < queue.length - 1) target = queue[index + 1];
-    else if (order === 'repeat-all' || order === 'repeat-one') target = queue[0];
-    if (target) this.start(target, 0, ended ? 'auto-next' : 'manual-next');
+    const target = this.upcoming(ended);
+    if (order === 'shuffle' && target && current && current.id !== target.id) {
+      if (!this.state.nextUpIds.length && queue.every(t => t.id === current.id || this.shuffleVisited.has(t.id))) this.shuffleVisited.clear();
+      this.shuffleVisited.add(current.id);
+      this.shuffleHistory.push(current.id);
+    }
+    this.shuffleCandidate = undefined;
+    const deck = ended && target ? this.crossfade.take(target.id) : undefined;
+    if (deck && target) {
+      const old = this.media;
+      this.media = null;
+      this.sourceRequest?.abort();
+      const request = this.sourceRequest = deck.request;
+      if (old) releaseDeck(old);
+      this.activeEvidence = deck.evidence;
+      this.pendingSeek = null;
+      const { recording, stream, preference, url } = deck.source;
+      this.update({ ...noOutput, ...quality(stream ?? recording), current: target, nextUpIds: nextRequests(queue, target.id, this.state.nextUpIds),
+        position: deck.media.currentTime, duration: deck.media.duration, playbackMethod: stream ? 'platform-stream' : recording.origin === 'demo' ? 'demo' : 'local',
+        requestedQQQuality: preference ?? null, providerStatus: 'none', sourceVerified: false, error: null, previewConsentRequired: false,
+        providerControlNotice: null }, true);
+      this.attach(url, request, stream ? {preview:false, acceptPreview:false, expectedDuration:target.duration} : undefined, deck.media);
+    } else if (target) this.start(target, 0, ended ? 'auto-next' : 'manual-next');
     else if (!ended && this.state.providerStatus === 'preview') {
       this.releaseMedia();
       this.update({ ...noOutput, status: 'paused', providerStatus: 'closed', previewConsentRequired: false, providerControlNotice: null, actualOrigin: null }, true);
@@ -854,6 +921,7 @@ export class PlayerController {
   };
 
   removeTrack = (id: string): void => {
+    if (this.crossfade.target?.localFileId === id) this.crossfade.cancel(true);
     if (this.state.current?.localFileId === id) {
       this.fail('绑定的本地录音已移除，请重新选择文件。');
     }

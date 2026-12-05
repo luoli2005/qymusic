@@ -62,6 +62,8 @@ export interface PlayerState {
   position: number;
   duration: number;
   volume: number;
+  crossfadeEnabled: boolean;
+  crossfadeSeconds: number;
   order: PlaybackOrder;
   qqQualityPreference: QQQualityPreference;
   status: PlaybackStatus;
