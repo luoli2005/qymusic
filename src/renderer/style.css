@@ -1202,6 +1202,39 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   height: 25px;
   color: #202020;
 }
+.accent-options { display: flex; align-items: center; gap: 12px; }
+.cover-color-option {
+  color: var(--muted);
+  background: var(--panel2);
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  font-size: 12px;
+  padding: 5px 9px;
+}
+.cover-color-option[aria-pressed="true"] {
+  background: var(--active-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.accent-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  margin: 8px 0;
+  border-radius: 7px;
+  background: var(--panel2);
+}
+.accent-preview > div { flex: 1; min-width: 0; }
+.accent-preview strong, .accent-preview small { display: block; }
+.accent-preview strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9em; }
+.accent-preview small { margin-top: 2px; color: var(--muted); }
+.accent-preview > i {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent);
+}
 .switch {
   width: 35px;
   height: 21px;
@@ -1298,6 +1331,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   filter: blur(48px) saturate(.85);
   opacity: .26;
 }
+.cover-accent .stage.palette-cover {
+  --stage-bg: color-mix(in srgb, var(--accent) 6%, var(--bg));
+  --stage-wash: radial-gradient(ellipse at 16% 60%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 68%);
+}
+.cover-accent .stage.palette-cover::before { opacity: .06; }
 .stage-top {
   height: 72px;
   min-height: 72px;

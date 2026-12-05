@@ -30,6 +30,7 @@ export function time(s: number = 0) {
 export type Theme = {
   mode: "system" | "dark" | "light";
   accent: "peach" | "mint" | "violet";
+  followCover: boolean;
   density: "comfortable" | "compact";
   motion: boolean;
   stage: "side" | "center" | "cinema";
@@ -41,6 +42,7 @@ export type Theme = {
 export const defaultTheme: Theme = {
   mode: "system",
   accent: "peach",
+  followCover: false,
   density: "comfortable",
   motion: true,
   stage: "side",
@@ -57,6 +59,7 @@ export function readTheme(value: unknown): Theme {
   return {
     mode: o.mode === "light" || o.mode === "dark" ? o.mode : "system",
     accent: o.accent === "mint" || o.accent === "violet" ? o.accent : "peach",
+    followCover: o.followCover === true,
     density: o.density === "compact" ? "compact" : "comfortable",
     motion: typeof o.motion === "boolean" ? o.motion : true,
     stage: o.stage === "center" || o.stage === "cinema" ? o.stage : "side",

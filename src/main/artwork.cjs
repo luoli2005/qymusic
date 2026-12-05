@@ -28,6 +28,29 @@ function qqAlbumCover(mid) {
     ? 'https://y.gtimg.cn/music/photo_new/T002R500x500M000' + mid + '.jpg' : null;
 }
 
+async function getArtworkThumbnail(artwork, fetchPage) {
+  const qq = officialArtwork('qq', artwork);
+  const netease = qq ? null : officialArtwork('netease', artwork);
+  if (!qq && !netease) return null;
+  const url = new URL(qq || netease);
+  if (qq) url.pathname = url.pathname.replace(/T002R\d+x\d+M000/, 'T002R90x90M000');
+  else url.search = '?param=64y64';
+  const maxBytes = 96 * 1024;
+  try {
+    const response = await fetchPage(url.href, {credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(4500)});
+    const mime = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!response.ok || !['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(mime) ||
+        Number(response.headers.get('content-length')) > maxBytes) {
+      await response.body?.cancel();
+      return null;
+    }
+    const bytes = await readPrefix(response, maxBytes + 1);
+    return bytes.length && bytes.length <= maxBytes
+      ? 'data:' + (mime === 'image/jpg' ? 'image/jpeg' : mime) + ';base64,' + bytes.toString('base64')
+      : null;
+  } catch { return null; }
+}
+
 async function getTrackArtwork(input, fetchPage) {
   const provider = input?.provider;
   const id = input?.id;
@@ -60,4 +83,4 @@ async function getTrackArtwork(input, fetchPage) {
   } catch { return null; }
 }
 
-module.exports = { officialArtwork, qqAlbumCover, getTrackArtwork };
+module.exports = { officialArtwork, qqAlbumCover, getTrackArtwork, getArtworkThumbnail };

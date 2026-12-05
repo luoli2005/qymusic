@@ -29,6 +29,8 @@ import { isQQQualityPreference } from "../shared/playback";
 import { Stage } from "./LyricsStage";
 import { parseLrc } from "../shared/lyrics";
 import { AccountLibrary } from "./account/AccountLibrary";
+import { readableAccent } from "./player/coverColor";
+import { useCoverColor } from "./useCoverColor";
 
 function readSaved<T>(key: string, fallback: T): T {
   try {
@@ -168,6 +170,9 @@ function App() {
     .map((t) => libraryById.get(t.id))
     .filter((x): x is Track => !!x);
   const playing = p.current || featured[0] || p.library[0] || null;
+  const cover = useCoverColor(theme.followCover ? playing?.artwork : undefined);
+  const coverAccent = React.useMemo(() => cover.color ? readableAccent(cover.color, appearance) : null,
+    [cover.color, appearance]);
   const rows = playlist
     ? playlist.trackIds
         .map((id) => libraryById.get(id))
@@ -461,8 +466,13 @@ function App() {
   );
   return (
     <div
+      style={coverAccent ? {
+        "--accent": `rgb(${coverAccent.join(" ")})`,
+        "--accent-ink": appearance === "dark" ? "#111214" : "#fff",
+        "--active-bg": "color-mix(in srgb, var(--accent) 10%, transparent)",
+      } as React.CSSProperties : undefined}
       className={
-        "shell " +
+        (coverAccent ? "shell cover-accent " : "shell ") +
         appearance +
         " " +
         theme.density +
@@ -1170,6 +1180,8 @@ function App() {
       {dialog === "theme" && (
         <Preferences
           theme={theme}
+          previewTrack={playing}
+          coverStatus={cover.loading ? "loading" : cover.color ? "ready" : "unavailable"}
           onTheme={updateTheme}
           onClose={close}
           notify={notify}

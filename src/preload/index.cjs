@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('desktop', {
   saveLibraryState: (json) => ipcRenderer.invoke(channels.musicLibraryWrite, json),
   resolvePlatformAudio: (input) => ipcRenderer.invoke(channels.musicResolveAudio, input),
   getTrackArtwork: (input) => ipcRenderer.invoke(channels.musicArtwork, input),
+  getArtworkThumbnail: (url) => ipcRenderer.invoke(channels.musicArtworkThumbnail, url),
   getPlatformLyrics: (input) => ipcRenderer.invoke(channels.musicLyrics, input),
   openQQEngine: (input) => ipcRenderer.invoke(channels.musicQqEngineOpen, input),
   controlQQEngine: (input) => ipcRenderer.invoke(channels.musicQqEngineControl, input),

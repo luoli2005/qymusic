@@ -381,11 +381,15 @@ function Choice({
 }
 export function Preferences({
   theme,
+  previewTrack,
+  coverStatus,
   onTheme,
   onClose,
   notify,
 }: {
   theme: Theme;
+  previewTrack: Track | null;
+  coverStatus: "loading" | "ready" | "unavailable";
   onTheme: (t: Theme) => void;
   onClose: () => void;
   notify: (v: string) => void;
@@ -393,6 +397,10 @@ export function Preferences({
   const set = <K extends keyof Theme>(k: K, v: Theme[K]) =>
     onTheme({ ...theme, [k]: v });
   const file = useRef<HTMLInputElement>(null);
+  const accentNames = { peach: "珊瑚", mint: "薄荷", violet: "丁香" };
+  const manualName = accentNames[theme.accent];
+  const previewLabel = !theme.followCover ? manualName : coverStatus === "ready" ? "当前封面取色"
+    : coverStatus === "loading" ? "正在读取封面" : "未取得封面颜色，使用" + manualName;
   return (
     <Modal title="外观设置" onClose={onClose} wide>
       <div className="prefscroll">
@@ -410,19 +418,28 @@ export function Preferences({
         </div>
         <div className="prefrow">
           <span>强调色</span>
-          <div className="swatches">
-            {(["peach", "mint", "violet"] as const).map((s, i) => (
-              <button
-                key={s}
-                aria-label={["珊瑚", "薄荷", "丁香"][i]}
-                aria-pressed={theme.accent === s}
-                style={{ background: ["#eea38c", "#8fd5bd", "#b8a4e8"][i] }}
-                onClick={() => set("accent", s)}
-              >
-                {theme.accent === s && <Icon name="check" size={15} />}
-              </button>
-            ))}
+          <div className="accent-options">
+            <button className="cover-color-option" aria-pressed={theme.followCover}
+              onClick={() => set("followCover", !theme.followCover)}>跟随封面</button>
+            <div className="swatches">
+              {(["peach", "mint", "violet"] as const).map((s, i) => (
+                <button
+                  key={s}
+                  aria-label={accentNames[s]}
+                  aria-pressed={!theme.followCover && theme.accent === s}
+                  style={{ background: ["#eea38c", "#8fd5bd", "#b8a4e8"][i] }}
+                  onClick={() => onTheme({ ...theme, accent: s, followCover: false })}
+                >
+                  {!theme.followCover && theme.accent === s && <Icon name="check" size={15} />}
+                </button>
+              ))}
+            </div>
           </div>
+        </div>
+        <div className="accent-preview" aria-label="强调色预览">
+          <Cover track={previewTrack} />
+          <div><strong>{previewTrack?.title || "强调色预览"}</strong><small>{previewLabel}</small></div>
+          <i aria-hidden="true" />
         </div>
         <div className="prefrow">
           <span>列表间距</span>

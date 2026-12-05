@@ -10,7 +10,7 @@ const { registerProviderHandlers } = require('./providers.cjs');
 const { registerLibraryHandlers } = require('./sync-library.cjs');
 const { createStreams } = require('./streams.cjs');
 const { resolveQQAudio } = require('./audio-qq.cjs');
-const { getTrackArtwork } = require('./artwork.cjs');
+const { getTrackArtwork, getArtworkThumbnail } = require('./artwork.cjs');
 const { getPlatformLyrics } = require('./lyrics.cjs');
 const { createQQEngine } = require('./qq-engine.cjs');
 const { restrictAppPermissions } = require('./app-permissions.cjs');
@@ -157,6 +157,7 @@ app.whenReady().then(() => {
   protocol.handle('qystream', streams.serve);
   localIPC.handle(channels.musicResolveAudio, (_event, input) => streams.resolve(input));
   localIPC.handle(channels.musicArtwork, (_event, input) => getTrackArtwork(input, (url, options) => net.fetch(url, options)));
+  localIPC.handle(channels.musicArtworkThumbnail, (_event, input) => getArtworkThumbnail(input, (url, options) => net.fetch(url, options)));
   localIPC.handle(channels.musicLyrics, (_event, input) => getPlatformLyrics(input, (url, options) => net.fetch(url, options)));
   qqEngine = createQQEngine({ BrowserWindow, emit: event => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channels.providerPlayback, event);

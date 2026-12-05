@@ -8,6 +8,7 @@ module.exports = Object.freeze({
   musicLibraryWrite: 'music:library-write',
   musicResolveAudio: 'music:resolve-audio',
   musicArtwork: 'music:artwork',
+  musicArtworkThumbnail: 'music:artwork-thumbnail',
   musicLyrics: 'music:lyrics',
   musicQqEngineOpen: 'music:qq-engine-open',
   musicQqEngineControl: 'music:qq-engine-control',

@@ -56,6 +56,7 @@ declare global {
       loadLibraryState(): string | null;
       saveLibraryState(json: string): Promise<boolean>;
       getTrackArtwork(input: { provider: MusicProvider; id: string }): Promise<string | null>;
+      getArtworkThumbnail(url: string): Promise<string | null>;
       getPlatformLyrics(input: { provider: MusicProvider; id: string }): Promise<{
         status: 'ready' | 'instrumental' | 'unavailable'; lrc?: string; translation?: string;
         wordTiming?: string; wordTranslation?: string;
