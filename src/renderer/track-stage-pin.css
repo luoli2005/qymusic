@@ -1,0 +1,12 @@
+.track-stage-choices {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  position: relative; z-index: 3; flex-wrap: wrap; padding-inline: 8px;
+}
+.track-stage-pin {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--stage-text) 23%, transparent);
+  background: color-mix(in srgb, var(--stage-bg) 82%, transparent);
+  color: var(--stage-muted); border-radius: 18px; padding: 6px 10px; font-size: 12px;
+}
+.track-stage-pin:hover, .track-stage-pin[aria-pressed="true"] { color: var(--stage-focus); border-color: currentColor; }
+.track-stage-pin:focus-visible { outline: 2px solid var(--stage-focus); outline-offset: 2px; }

@@ -1,4 +1,5 @@
 import type { Track } from "./player";
+import { isVisualStage, type StageScene } from "../shared/stage";
 import { providerLabels } from "./player/platformTrack";
 const base = import.meta.env.BASE_URL;
 const records = [
@@ -27,16 +28,13 @@ export function time(s: number = 0) {
   const n = Number.isFinite(s) ? Math.max(0, Math.floor(s)) : 0;
   return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
 }
-export type Theme = {
+export type Theme = StageScene & {
   mode: "system" | "dark" | "light";
   accent: "peach" | "mint" | "violet";
   followCover: boolean;
   density: "comfortable" | "compact";
   motion: boolean;
   stage: "side" | "center" | "cinema";
-  visualStage: "lyrics" | "vinyl" | "spectrum" | "galaxy" | "ripple";
-  sceneDensity: number;
-  sceneIntensity: number;
   stagePalette: "cover" | "paper" | "night";
   translatedLyrics: boolean;
   sideOrder: "library" | "playlists";
@@ -69,8 +67,7 @@ export function readTheme(value: unknown): Theme {
     density: o.density === "compact" ? "compact" : "comfortable",
     motion: typeof o.motion === "boolean" ? o.motion : true,
     stage: o.stage === "center" || o.stage === "cinema" ? o.stage : "side",
-    visualStage: o.visualStage === "vinyl" || o.visualStage === "spectrum" || o.visualStage === "galaxy" ||
-      o.visualStage === "ripple" ? o.visualStage : "lyrics",
+    visualStage: isVisualStage(o.visualStage) ? o.visualStage : "lyrics",
     sceneDensity: scenePercent(o.sceneDensity, defaultTheme.sceneDensity),
     sceneIntensity: scenePercent(o.sceneIntensity, defaultTheme.sceneIntensity),
     stagePalette: o.stagePalette === "paper" || o.stagePalette === "night" ? o.stagePalette : "cover",

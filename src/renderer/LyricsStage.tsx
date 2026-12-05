@@ -10,9 +10,11 @@ import "./lyric-timing.css";
 import { useLyrics } from "./useLyrics";
 import { StageModes, SpectrumStage, VinylStage } from "./VisualStage";
 import { FieldStage } from "./stage-fields";
+import { readTrackStage, stageSnapshot, type StageScene } from "../shared/stage";
+import { TrackStagePin } from "./TrackStagePin";
 
 export function Stage({
-  p, track, theme, close, appearance, toggleTranslation, lyrics, play, seekable, fullscreen, toggleFullscreen, onViewChange, onSceneSettingsChange, desktopLyrics,
+  p, track, theme: globalTheme, close, appearance, toggleTranslation, lyrics, play, seekable, fullscreen, toggleFullscreen, onViewChange, onSceneSettingsChange, desktopLyrics,
 }: {
   p: Player;
   track: Track;
@@ -29,6 +31,19 @@ export function Stage({
   onSceneSettingsChange: (patch: Partial<Pick<Theme, "sceneDensity" | "sceneIntensity">>) => void;
   desktopLyrics?: ReactNode;
 }) {
+  const pinned = readTrackStage(track.stageScene);
+  const theme = pinned ? { ...globalTheme, ...pinned } : globalTheme;
+  function saveTrackStage(stageScene: StageScene | undefined) {
+    p.addTracks([{ ...track, stageScene }]);
+  }
+  function changeView(visualStage: StageScene['visualStage']) {
+    if (pinned) saveTrackStage({ ...pinned, visualStage });
+    else onViewChange(visualStage);
+  }
+  function changeSettings(patch: Partial<Pick<StageScene, 'sceneDensity' | 'sceneIntensity'>>) {
+    if (pinned) saveTrackStage({ ...pinned, ...patch });
+    else onSceneSettingsChange(patch);
+  }
   const { lines, status, source: lyricSource, retry } = useLyrics(track);
   const savedDelay = lyricDelayMs(track.lyricDelayMs);
   const [showTiming, setShowTiming] = useState(false);
@@ -73,7 +88,10 @@ export function Stage({
           </button>}
         </div>
       </header>
-      <StageModes view={theme.visualStage} onChange={onViewChange}/>
+      <div className="track-stage-choices">
+        <StageModes view={theme.visualStage} onChange={changeView}/>
+        <TrackStagePin pinned={!!pinned} toggle={() => saveTrackStage(pinned ? undefined : stageSnapshot(globalTheme))}/>
+      </div>
       {showTiming && status === "ready" && <div className="lyric-timing" id="song-lyric-timing" role="group" aria-label="本曲歌词校准">
         <label htmlFor="song-lyric-delay">本曲歌词</label>
         <button aria-label="歌词提前 0.1 秒" disabled={delay <= -maxLyricDelayMs} onClick={() => saveDelay(delay - 100)}>提前</button>
@@ -94,9 +112,9 @@ export function Stage({
       </div>}
       {theme.visualStage === "galaxy" || theme.visualStage === "ripple" ?
         <FieldStage key={theme.visualStage} mode={theme.visualStage} track={track} p={p} theme={theme}
-          onSettingsChange={onSceneSettingsChange}/> :
+          onSettingsChange={changeSettings}/> :
         theme.visualStage === "vinyl" ? <VinylStage track={track}/> :
-        theme.visualStage === "spectrum" ? <SpectrumStage p={p} track={track} motion={theme.motion} showVinyl={() => onViewChange("vinyl")}/> :
+        theme.visualStage === "spectrum" ? <SpectrumStage p={p} track={track} motion={theme.motion} showVinyl={() => changeView("vinyl")}/> :
         <div className="stage-main">
         <div className="stage-record">
           <Cover track={track} size="large" />

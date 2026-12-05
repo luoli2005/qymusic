@@ -1,5 +1,6 @@
 import type { LyricLine } from './lyrics';
 import type { QQQualityPreference, QQRendition } from './playback';
+import type { StageScene } from './stage';
 
 export type Origin = 'local' | 'demo' | 'netease' | 'qq';
 export type PlaybackOrder = 'sequence' | 'repeat-all' | 'repeat-one' | 'shuffle';
@@ -21,6 +22,7 @@ export interface Track {
   lyrics?: LyricLine[];
   /** Positive values display this recording's lyrics later, measured in milliseconds. */
   lyricDelayMs?: number;
+  stageScene?: StageScene;
   platformId?: string;
   sourceUrl?: string;
   localFileId?: string;

@@ -7,6 +7,7 @@ import {
 } from "./content";
 import { usePlayer, type Track } from "./player";
 import { ThemePresets } from "./ThemePresets";
+import { readTrackStage } from "../shared/stage";
 import { sharedTrack } from "./player/platformTrack";
 
 export type Player = ReturnType<typeof usePlayer>;
@@ -508,6 +509,9 @@ export function Preferences({
             <i />
           </button>
         </div>
+        {readTrackStage(previewTrack?.stageScene) && <p className="track-stage-pref-note">
+          这首歌的舞台已固定。主题预设保存和应用全局外观。
+        </p>}
         <ThemePresets theme={theme} onTheme={onTheme} notify={notify}/>
       </div>
     </Modal>
