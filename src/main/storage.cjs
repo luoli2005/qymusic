@@ -1,0 +1,72 @@
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+const { randomUUID } = require('node:crypto');
+
+const audioTypes = new Map([
+  ['mp3', 'audio/mpeg'], ['flac', 'audio/flac'], ['wav', 'audio/wav'],
+  ['m4a', 'audio/mp4'], ['aac', 'audio/aac'], ['ogg', 'audio/ogg'],
+  ['opus', 'audio/ogg'], ['webm', 'audio/webm'],
+]);
+
+const backgroundTypes = new Map([
+  ['jpg', 'image/jpeg'], ['jpeg', 'image/jpeg'], ['png', 'image/png'], ['webp', 'image/webp'],
+  ['mp4', 'video/mp4'], ['m4v', 'video/mp4'], ['webm', 'video/webm'],
+]);
+
+function openLibrary(filename) {
+  const db = new DatabaseSync(filename);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS selected_files (
+      id TEXT PRIMARY KEY,
+      path TEXT NOT NULL UNIQUE
+    );
+    CREATE TABLE IF NOT EXISTS stage_background_files (
+      id TEXT PRIMARY KEY,
+      path TEXT NOT NULL UNIQUE
+    );
+    CREATE TABLE IF NOT EXISTS library (
+      id INTEGER PRIMARY KEY CHECK(id = 1),
+      json TEXT NOT NULL
+    );
+  `);
+  const addFile = db.prepare('INSERT INTO selected_files(id, path) VALUES(?, ?) ON CONFLICT(path) DO NOTHING');
+  const getId = db.prepare('SELECT id FROM selected_files WHERE path = ?');
+  const getPath = db.prepare('SELECT path FROM selected_files WHERE id = ?');
+  const addBackground = db.prepare('INSERT INTO stage_background_files(id,path) VALUES(?,?) ON CONFLICT(path) DO NOTHING');
+  const backgroundId = db.prepare('SELECT id FROM stage_background_files WHERE path = ?');
+  const backgroundPath = db.prepare('SELECT path FROM stage_background_files WHERE id = ?');
+  const readState = db.prepare('SELECT json FROM library WHERE id = 1');
+  const writeState = db.prepare('INSERT INTO library(id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json');
+  return {
+    grant(filePath) {
+      const parsed = path.parse(filePath);
+      if (!path.isAbsolute(filePath) || !audioTypes.has(parsed.ext.slice(1).toLowerCase())) return null;
+      addFile.run(randomUUID(), filePath);
+      const { id } = getId.get(filePath);
+      return { id: 'local:' + id, title: parsed.name, artist: '未知艺人', url: 'qymedia://track/' + id, origin: 'local' };
+    },
+    grantBackground(filePath) {
+      const mime = backgroundTypes.get(path.extname(filePath).slice(1).toLowerCase());
+      if (!path.isAbsolute(filePath) || !mime) return null;
+      addBackground.run(randomUUID(), filePath);
+      return mime.split('/')[0] + ':' + backgroundId.get(filePath).id;
+    },
+    resolveBackground(id) { return backgroundPath.get(id)?.path; },
+    resolveFile(id) { return getPath.get(id)?.path; },
+    load() { return readState.get()?.json ?? null; },
+    save(json) {
+      if (typeof json !== 'string' || Buffer.byteLength(json) > 32 * 1024 * 1024) {
+        throw new Error('曲库记录大小或格式无效');
+      }
+      const parsed = JSON.parse(json);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('曲库记录必须是 JSON 对象');
+      }
+      writeState.run(json);
+      return true;
+    },
+    close() { db.close(); },
+  };
+}
+
+module.exports = { audioTypes, backgroundTypes, openLibrary };

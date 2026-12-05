@@ -1,0 +1,31 @@
+.playerbar:has(.sleep-button) {
+  grid-template-columns: minmax(160px, 1fr) minmax(240px, 1.3fr) minmax(max-content, 1fr);
+}
+.sleep-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 4px 5px; border-radius: 5px; white-space: nowrap; font-size: .78em;
+  font-variant-numeric: tabular-nums; color: var(--muted);
+}
+.sleep-button:hover { color: var(--text); background: var(--raised); }
+.sleep-button[data-active="true"] { color: var(--accent); }
+.sleep-settings { display: grid; gap: 20px; }
+.sleep-presets, .sleep-fields, .sleep-settings fieldset { display: flex; gap: 10px; }
+.sleep-presets button, .sleep-fields input, .sleep-settings .ordinary {
+  background: var(--raised); border: 1px solid var(--line-strong); border-radius: 7px;
+  color: var(--text); padding: 7px 12px;
+}
+.sleep-presets button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.sleep-fields { gap: 22px; }
+.sleep-fields label, .sleep-settings fieldset label { display: inline-flex; align-items: center; gap: 8px; }
+.sleep-fields input { width: 72px; font-variant-numeric: tabular-nums; }
+.sleep-settings fieldset { border: 0; margin: 0; padding: 0; gap: 24px; }
+.sleep-settings legend, .sleep-countdown small { color: var(--muted); font-size: .85em; }
+.sleep-settings legend { margin-bottom: 9px; }
+.sleep-settings input[type="radio"] { margin: 0; accent-color: var(--accent); }
+.sleep-countdown { display: grid; gap: 8px; }
+.sleep-countdown strong { font-size: 2.6em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.sleep-settings .primary, .sleep-settings .ordinary { justify-self: end; }
+@media (max-width: 1020px) {
+  .sleep-button:not([data-active="true"]) span { display: none; }
+  .sidecontrols:has(.sleep-button[data-active="true"]) .volslider { display: none; }
+}
