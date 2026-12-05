@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cinemaLyrics, currentLyric, lyricDelayMs, lyricPositionAt, lyricSeekPosition, parseLrc, platformLines } from "../../shared/lyrics.ts";
+import { cinemaLyrics, currentLyric, lyricDelayMs, lyricPositionAt, lyricSeekPosition, parseLrc, platformLines, secondsToNextLyric } from "../../shared/lyrics.ts";
 import { initialState, restore, serialize } from "./storage.ts";
 
 test("timelines expand repeated timestamps and keep the intro unhighlighted", () => {
@@ -62,6 +62,16 @@ test("cinema cues show the next line before the first timestamp and no next line
   assert.deepEqual(cinemaLyrics(lines, 2), { active: first, next: second });
   assert.deepEqual(cinemaLyrics(lines, 9), { active: second, next: null });
   assert.deepEqual(cinemaLyrics([], 9), { active: null, next: null });
+});
+
+test("countdown uses a measured vocal gap and never invents a lyric row", () => {
+  const rows = [{ time:6, text:'First', words:[{ time:6, endTime:7.25, text:'First' }] }, {time:14,text:'Next'}, {time:25,text:'Last'}];
+  assert.equal(secondsToNextLyric(rows,-1,1.5),5);
+  assert.equal(secondsToNextLyric(rows,0,7),null);
+  assert.equal(secondsToNextLyric(rows,0,8.5),6);
+  assert.equal(secondsToNextLyric(rows,0,14),null);
+  assert.equal(secondsToNextLyric(rows,1,18),null);
+  assert.equal(secondsToNextLyric(rows,2,30),null);
 });
 
 test("calibration adjusts lyric seeking after the LRC's own offset and cannot seek past the recording", () => {

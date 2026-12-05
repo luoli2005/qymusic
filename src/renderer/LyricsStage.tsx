@@ -3,7 +3,7 @@ import { Icon, ToolButton } from "./icons";
 import { originLabel, time, type Theme } from "./content";
 import { Cover, type Player } from "./panels";
 import { platformSongId } from "./player/controller";
-import { cinemaLyrics, lyricDelayMs, lyricPositionAt, lyricSeekPosition, maxLyricDelayMs, platformLines, type LyricLine } from "../shared/lyrics";
+import { cinemaLyrics, lyricDelayMs, lyricPositionAt, lyricSeekPosition, maxLyricDelayMs, platformLines, secondsToNextLyric, type LyricLine } from "../shared/lyrics";
 import { LyricReader, TimedLyricText, useActiveLyric } from "./stage-lyrics";
 import type { Track } from "./player";
 import "./lyric-timing.css";
@@ -60,7 +60,7 @@ export function Stage({
   fullscreen: boolean;
   toggleFullscreen?: () => void;
 }) {
-  const { lines, status, source, retry } = useLyrics(track);
+  const { lines, status, source: lyricSource, retry } = useLyrics(track);
   const savedDelay = lyricDelayMs(track.lyricDelayMs);
   const [showTiming, setShowTiming] = useState(false);
   const [dragDelay, setDragDelay] = useState<number | null>(null);
@@ -69,6 +69,8 @@ export function Stage({
   const readPosition = useCallback(() => lyricPositionAt(p.readPlaybackPosition(), delay), [p.readPlaybackPosition, delay]);
   const playing = p.status === "playing";
   const current = useActiveLyric(lines, readPosition, playing);
+  const remaining = secondsToNextLyric(lines, current, readPosition());
+  const source = remaining === null ? lyricSource : lyricSource + " · 距下一句 " + remaining + " 秒";
   const cinema = theme.stage === "cinema";
   const cue = cinema ? cinemaLyrics(lines, readPosition()) : null;
   const translated = lines.some(line => line.translation);

@@ -143,6 +143,13 @@ export function currentLyric(lines: LyricLine[], position: number) {
   return left - 1;
 }
 
+export function secondsToNextLyric(lines: LyricLine[], current: number, position: number): number | null {
+  const next = lines[current + 1];
+  const end = current < 0 ? 0 : lines[current]?.words?.at(-1)?.endTime;
+  if (end === undefined || !next || next.time - end < 5 || position < end || position >= next.time) return null;
+  return Math.ceil(next.time - position);
+}
+
 export function cinemaLyrics(lines: LyricLine[], position: number) {
   const index = currentLyric(lines, position);
   return { active: lines[index] ?? null, next: lines[index + 1] ?? null };
