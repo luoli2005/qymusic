@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Icon, ToolButton } from "./icons";
 import { originLabel, time, type Theme } from "./content";
 import { Cover, type Player } from "./panels";
 import { platformSongId } from "./player/controller";
 import { cinemaLyrics, lyricDelayMs, lyricPositionAt, lyricSeekPosition, maxLyricDelayMs, platformLines, type LyricLine } from "../shared/lyrics";
-import { LyricReader, TimedLyricText } from "./stage-lyrics";
+import { LyricReader, TimedLyricText, useActiveLyric } from "./stage-lyrics";
 import type { Track } from "./player";
 import "./lyric-timing.css";
 
@@ -66,9 +66,11 @@ export function Stage({
   const [dragDelay, setDragDelay] = useState<number | null>(null);
   const dragging = useRef(false);
   const delay = dragDelay ?? savedDelay;
-  const lyricPosition = lyricPositionAt(p.position, delay);
+  const readPosition = useCallback(() => lyricPositionAt(p.readPlaybackPosition(), delay), [p.readPlaybackPosition, delay]);
+  const playing = p.status === "playing";
+  const current = useActiveLyric(lines, readPosition, playing);
   const cinema = theme.stage === "cinema";
-  const cue = cinema ? cinemaLyrics(lines, lyricPosition) : null;
+  const cue = cinema ? cinemaLyrics(lines, readPosition()) : null;
   const translated = lines.some(line => line.translation);
   const duration = p.duration || track.duration || 0;
   const nextPosition = cue?.next ? lyricSeekPosition(cue.next.time, delay, duration) : null;
@@ -128,7 +130,7 @@ export function Stage({
           {status === "ready" && cue ? (
             <div className="cinema-cues" aria-label="影院歌词">
               <div className="cinema-active" aria-current={cue.active ? "true" : undefined}>
-                {cue.active ? <TimedLyricText line={cue.active} position={lyricPosition}/> : <span className="verse-text">前奏</span>}
+                {cue.active ? <TimedLyricText line={cue.active} readPosition={readPosition} playing={playing}/> : <span className="verse-text">前奏</span>}
                 {theme.translatedLyrics && cue.active?.translation &&
                   <small className="verse-translation">{cue.active.translation}</small>}
               </div>
@@ -139,7 +141,7 @@ export function Stage({
               <div className="lyric-source">{source}</div>
             </div>
           ) : status === "ready" ? (
-            <LyricReader lines={lines} position={lyricPosition} source={source} theme={theme}
+            <LyricReader lines={lines} current={current} readPosition={readPosition} playing={playing} source={source} theme={theme}
               delay={delay} duration={duration} onSeek={seekable ? p.seek : undefined}/>
           ) : (
             <div className="verse verse-empty" role="status">

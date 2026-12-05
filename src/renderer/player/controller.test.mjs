@@ -41,6 +41,30 @@ function qqPlayer(options = {}) {
       observation: 'media-element', duration: 40, fullVerified: state === 'ended', ...extra }); } };
 }
 
+test('the lyric clock reads native audio between timeupdate events and discards the old track on switch', async () => {
+  const { player, media, view } = setup();
+  player.playTrack(first, [first, second]);
+  await settled();
+  media[0].currentTime = 1.085;
+  assert.equal(view().position, 0);
+  assert.equal(player.readPlaybackPosition(), 1.085);
+  player.seek(7);
+  assert.equal(player.readPlaybackPosition(), 7);
+  player.playTrack(second, [first, second]);
+  assert.equal(player.readPlaybackPosition(), 0);
+});
+
+test('the lyric clock waits for confirmed QQ engine positions after a seek', async () => {
+  const { player, emit } = qqPlayer();
+  player.playTrack(qqSong, [qqSong]);
+  await settled();
+  emit('playing', { position: 3.1 });
+  player.seek(12);
+  assert.equal(player.readPlaybackPosition(), 3.1);
+  emit('playing', { position: 12.1 });
+  assert.equal(player.readPlaybackPosition(), 12.1);
+});
+
 test('QQ engine routes transport and advances to a local recording on a verified natural end', async () => {
   const { player, view, media, commands, emit } = qqPlayer();
   player.playTrack(qqSong, [qqSong, first]);

@@ -35,6 +35,17 @@
   text-underline-offset: .15em;
   text-decoration-skip-ink: auto;
 }
+.stage .verse-text:dir(rtl) { --word-direction: to left; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .motion .stage .word-fill {
+    background-image: linear-gradient(var(--word-direction, to right),
+      var(--stage-focus) var(--word-fill), var(--stage-muted) var(--word-fill));
+    background-clip: text;
+    -webkit-background-clip: text;
+    color: transparent;
+    text-decoration: none;
+  }
+}
 .stage .lyric-scroll .verse-translation {
   color: var(--stage-muted);
   font-size: clamp(.875rem, .58em, 1.2rem);

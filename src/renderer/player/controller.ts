@@ -137,6 +137,10 @@ export class PlayerController {
   }
 
   getSnapshot = (): PlayerState => this.state;
+  readPlaybackPosition = (): number => {
+    const position = this.media && (this.pendingSeek ?? this.media.currentTime);
+    return validTime(position) ? position : this.state.position;
+  };
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };

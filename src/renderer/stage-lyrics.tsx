@@ -1,24 +1,66 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from "react";
 import { currentLyric, lyricSeekPosition, type LyricLine } from "../shared/lyrics";
 import { time, type Theme } from "./content";
 import { Icon } from "./icons";
 import "./stage-lyrics.css";
 
-export function TimedLyricText({ line, position }: { line: LyricLine; position: number }) {
+function hasTimedWords(line: LyricLine) {
+  return line.words?.some(word => word.endTime !== undefined && word.endTime > word.time);
+}
+
+function useClockValue(read: () => number, running: boolean) {
+  const [, redraw] = useReducer((previous: number) => previous + 1, 0);
+  const value = read();
+  const last = useRef(value);
+  useLayoutEffect(() => { last.current = value; }, [value]);
+  useLayoutEffect(() => {
+    if (!running) return;
+    let frame: number;
+    const sample = () => {
+      const next = read();
+      if (next !== last.current) {
+        last.current = next;
+        redraw();
+      }
+      frame = requestAnimationFrame(sample);
+    };
+    frame = requestAnimationFrame(sample);
+    return () => cancelAnimationFrame(frame);
+  }, [read, running]);
+  return value;
+}
+
+export function useActiveLyric(lines: LyricLine[], readPosition: () => number, playing: boolean) {
+  const precise = useMemo(() => lines.some(hasTimedWords), [lines]);
+  const readLine = useCallback(() => currentLyric(lines, readPosition()), [lines, readPosition]);
+  // Only a line boundary needs a stage-wide render. The active line paints its own words.
+  return useClockValue(readLine, playing && precise);
+}
+
+export function TimedLyricText({ line, readPosition, playing }: { line: LyricLine; readPosition: () => number; playing: boolean }) {
   const words = line.words;
+  const precise = useMemo(() => !!hasTimedWords(line), [line]);
+  const position = useClockValue(readPosition, playing && precise);
   if (!words?.length) return <span className="verse-text">{line.text}</span>;
   const current = currentLyric(words, position);
-  return <span className="verse-text">{words.map((word, index) => {
+  return <span className="verse-text" dir="auto">{words.map((word, index) => {
     const active = index === current && (word.endTime === undefined || position < word.endTime);
+    if (active && word.endTime !== undefined && word.endTime > word.time) {
+      const fill = (position - word.time) / (word.endTime - word.time);
+      return <span key={index} className="word-current word-fill"
+        style={{ "--word-fill": `${(fill * 100).toFixed(2)}%` } as CSSProperties}>{word.text}</span>;
+    }
     return <span key={index} className={index > current ? "word-ahead" : active ? "word-current" : undefined}>{word.text}</span>;
   })}</span>;
 }
 
 const scrollKeys = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
 
-export function LyricReader({ lines, position, source, theme, delay, duration, onSeek }: {
+export function LyricReader({ lines, current, readPosition, playing, source, theme, delay, duration, onSeek }: {
   lines: LyricLine[];
-  position: number;
+  current: number;
+  readPosition: () => number;
+  playing: boolean;
   source: string;
   theme: Theme;
   delay: number;
@@ -28,7 +70,6 @@ export function LyricReader({ lines, position, source, theme, delay, duration, o
   const [following, setFollowing] = useState(true);
   const scroller = useRef<HTMLDivElement>(null);
   const anchor = useRef<HTMLButtonElement>(null);
-  const current = currentLyric(lines, position);
 
   useLayoutEffect(() => {
     const view = scroller.current;
@@ -84,7 +125,7 @@ export function LyricReader({ lines, position, source, theme, delay, duration, o
             onSeek(target);
           }}
           title={target === null ? "超出音频时长" : "跳到 " + time(target)}>
-          {active ? <TimedLyricText line={line} position={position}/> : <span className="verse-text">{line.text}</span>}
+          {active ? <TimedLyricText line={line} readPosition={readPosition} playing={playing}/> : <span className="verse-text">{line.text}</span>}
           {theme.translatedLyrics && line.translation && <small className="verse-translation">{line.translation}</small>}
         </button>;
       })}
