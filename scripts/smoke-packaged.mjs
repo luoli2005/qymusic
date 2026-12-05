@@ -142,7 +142,8 @@ try {
   await until('paused for lyric editing',()=>evaluate("navigator.mediaSession.playbackState === 'paused'"));
   await click('编辑歌词','.stage-options');
   const lines = [
-    {time:0.2,text:'折一只纸船',translation:'Fold a paper boat'},
+    {time:0.2,text:'折一只纸船',translation:'Fold a paper boat',words:[
+      {time:.2,endTime:1.1,text:'折一只'}, {time:1.1,endTime:2.8,text:'纸船'}]},
     {time:9,text:'等一盏灯亮',translation:'Wait for a lamp to glow'},
   ];
   const lyricFile=join(profile,'smoke-original.shipin.json');
@@ -172,7 +173,23 @@ try {
     const values=await translations();
     return values.length===1 && values[0]===lines[1].translation;
   });
+  await evaluate(rows+'[0].click()');
+  await click('歌词演出');
+  const motionCanvas = "document.querySelector('.lyshow canvas')";
+  await until('lyric fireworks visible',()=>evaluate(motionCanvas+'?.width > 100'));
+  const readLights = () => evaluate(`(() => {
+    const thumb = document.createElement('canvas'); thumb.width=80; thumb.height=45;
+    const ctx=thumb.getContext('2d'); ctx.drawImage(${motionCanvas},0,0,80,45);
+    return thumb.toDataURL();
+  })()`);
+  const still=await readLights(); await wait(160);
+  assert.equal(await readLights(),still,'Paused lyric effects must hold the same frame');
   await click('播放','.stage-transport');
+  await until('word-timed fireworks change with playback',async()=>(await readLights())!==still);
+  await click('时计','.lyshow-choices');
+  await until('dial and bilingual caption',()=>evaluate("!!document.querySelector('.lyshow[data-style=dial] .lyshow-current .verse-translation')"));
+  await click('对话','.lyshow-choices');
+  await until('active and next lyric messages',()=>evaluate("!!document.querySelector('.lyshow-bubble.active .verse-text') && !!document.querySelector('.lyshow-bubble.upcoming')"));
   for (const [label, view] of [['星河粒子','galaxy'], ['封面涟漪','ripple'], ['引力声场','orbit']]) {
     await click(label);
     const selector = '.stage[data-view="' + view + '"] .field-status[data-live=true]';

@@ -1,7 +1,7 @@
 import { coverBackground, readStageBackground } from "../shared/stageBackground";
 import type { TranslationScope } from "../shared/lyrics";
 import type { Track } from "./player";
-import { homeCamera, isVisualStage, readCameraSettings, type StageScene } from "../shared/stage";
+import { homeCamera, isLyricMotionStyle, isVisualStage, readCameraSettings, type StageScene } from "../shared/stage";
 import { providerLabels } from "./player/platformTrack";
 const base = import.meta.env.BASE_URL;
 const records = [
@@ -52,6 +52,7 @@ export const defaultTheme: Theme = {
   motion: true,
   stage: "side",
   visualStage: "lyrics",
+  lyricMotionStyle: "fireworks",
   cameraMode: "auto",
   ...homeCamera,
   sceneDensity: 60,
@@ -77,6 +78,7 @@ export function readTheme(value: unknown): Theme {
     motion: typeof o.motion === "boolean" ? o.motion : true,
     stage: o.stage === "center" || o.stage === "cinema" ? o.stage : "side",
     visualStage: isVisualStage(o.visualStage) ? o.visualStage : "lyrics",
+    lyricMotionStyle: isLyricMotionStyle(o.lyricMotionStyle) ? o.lyricMotionStyle : "fireworks",
     cameraMode: "auto",
     ...homeCamera,
     ...readCameraSettings(o),

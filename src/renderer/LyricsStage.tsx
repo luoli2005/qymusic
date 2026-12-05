@@ -12,6 +12,7 @@ import "./lyric-timing.css";
 import { useLyrics } from "./useLyrics";
 import { StageModes, SpectrumStage, VinylStage } from "./VisualStage";
 import { OrbitStage } from "./OrbitStage";
+import { LyricShow } from "./lyric-motion/LyricShow";
 import { FieldStage } from "./stage-fields";
 import { readTrackStage, stageSnapshot, type StageScene } from "../shared/stage";
 import { TrackStagePin } from "./TrackStagePin";
@@ -86,7 +87,7 @@ export function Stage({
           </button>}
           {status === "ready" && <button onClick={() => setShowTiming(open => !open)} aria-expanded={showTiming}
             aria-controls="song-lyric-timing">歌词校准</button>}
-          {showLyrics && <button onClick={lyrics}><Icon name="lyrics" size={15}/>编辑歌词</button>}
+          {(showLyrics || theme.visualStage === "lyric-motion") && <button onClick={lyrics}><Icon name="lyrics" size={15}/>编辑歌词</button>}
           {desktopLyrics}
           <StageBackgroundSettings key={track.id} settings={theme} cover={track.artwork} inStage onChange={changeSettings} onPreview={previewBackground}/>
           <button onClick={appearance}><Icon name="settings" size={15}/>外观</button>
@@ -117,7 +118,11 @@ export function Stage({
         <output htmlFor="song-lyric-delay">{delayLabel}</output>
         <button disabled={!delay} onClick={() => saveDelay(0)}>重置</button>
       </div>}
-      {theme.visualStage === "orbit" ?
+      {theme.visualStage === "lyric-motion" ?
+        <LyricShow track={track} theme={theme} lines={lines} status={status} current={current} gap={gap}
+          source={lyricSource} readPosition={readPosition} playing={playing} delay={delay} duration={duration}
+          onSeek={seekable ? p.seek : undefined} onStyle={lyricMotionStyle => changeSettings({lyricMotionStyle})}/> :
+        theme.visualStage === "orbit" ?
         <OrbitStage key={track.id} track={track} p={p} theme={theme} onSettingsChange={changeSettings}/> :
         theme.visualStage === "galaxy" || theme.visualStage === "ripple" ?
         <FieldStage key={theme.visualStage} mode={theme.visualStage} track={track} p={p} theme={theme}
@@ -160,7 +165,7 @@ export function Stage({
         </div>
       </div>
       }
-      {!showLyrics && <div className="visual-stage-caption" aria-label="当前舞台歌词">
+      {!showLyrics && theme.visualStage !== "lyric-motion" && <div className="visual-stage-caption" aria-label="当前舞台歌词">
         {gap ? <Interlude gap={gap}/> : status === "ready" && current >= 0 ? <>
           <TimedLyricText line={lines[current]} readPosition={readPosition} playing={playing}/>
           {theme.translatedLyrics && lines[current].translation &&

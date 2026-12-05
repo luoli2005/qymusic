@@ -8,7 +8,7 @@ function hasTimedWords(line: LyricLine) {
   return line.words?.some(word => word.endTime !== undefined && word.endTime > word.time);
 }
 
-function useClockValue(read: () => number, running: boolean) {
+export function useClockValue(read: () => number, running: boolean) {
   const [, redraw] = useReducer((previous: number) => previous + 1, 0);
   const value = read();
   const last = useRef(value);

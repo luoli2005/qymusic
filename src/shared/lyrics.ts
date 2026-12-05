@@ -133,7 +133,7 @@ export function platformLines(lrc: string, translation?: string, wordTiming?: st
   });
 }
 
-export function currentLyric(lines: LyricLine[], position: number) {
+export function currentLyric(lines: readonly { time: number }[], position: number) {
   let left = 0, right = lines.length;
   while (left < right) {
     const mid = Math.floor((left + right) / 2);
