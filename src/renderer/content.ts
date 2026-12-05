@@ -34,6 +34,7 @@ export type Theme = {
   density: "comfortable" | "compact";
   motion: boolean;
   stage: "side" | "center" | "cinema";
+  visualStage: "lyrics" | "vinyl" | "spectrum";
   stagePalette: "cover" | "paper" | "night";
   translatedLyrics: boolean;
   sideOrder: "library" | "playlists";
@@ -46,6 +47,7 @@ export const defaultTheme: Theme = {
   density: "comfortable",
   motion: true,
   stage: "side",
+  visualStage: "lyrics",
   stagePalette: "cover",
   translatedLyrics: true,
   sideOrder: "library",
@@ -63,6 +65,7 @@ export function readTheme(value: unknown): Theme {
     density: o.density === "compact" ? "compact" : "comfortable",
     motion: typeof o.motion === "boolean" ? o.motion : true,
     stage: o.stage === "center" || o.stage === "cinema" ? o.stage : "side",
+    visualStage: o.visualStage === "vinyl" || o.visualStage === "spectrum" ? o.visualStage : "lyrics",
     stagePalette: o.stagePalette === "paper" || o.stagePalette === "night" ? o.stagePalette : "cover",
     translatedLyrics: typeof o.translatedLyrics === "boolean" ? o.translatedLyrics : true,
     sideOrder: o.sideOrder === "playlists" ? "playlists" : "library",

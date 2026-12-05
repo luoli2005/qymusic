@@ -1149,6 +1149,7 @@ function App() {
           theme={theme}
           desktopLyrics={window.desktop?.setDesktopLyricsOpen && <button onClick={toggleDesktopLyrics} aria-pressed={desktopLyricsOpen}>桌面歌词</button>}
           appearance={() => setDialog("theme")}
+          onViewChange={visualStage => updateTheme(t => ({ ...t, visualStage }))}
           toggleTranslation={() => updateTheme(t => ({ ...t, translatedLyrics: !t.translatedLyrics }))}
           seekable={seekable}
           fullscreen={fullscreen}

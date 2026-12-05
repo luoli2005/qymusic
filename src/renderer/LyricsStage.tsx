@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon, ToolButton } from "./icons";
 import { time, type Theme } from "./content";
 import { Cover, type Player } from "./panels";
@@ -8,9 +8,10 @@ import type { Track } from "./player";
 import "./lyric-timing.css";
 
 import { useLyrics } from "./useLyrics";
+import { StageModes, SpectrumStage, VinylStage } from "./VisualStage";
 
 export function Stage({
-  p, track, theme, close, appearance, toggleTranslation, lyrics, play, seekable, fullscreen, toggleFullscreen, desktopLyrics,
+  p, track, theme, close, appearance, toggleTranslation, lyrics, play, seekable, fullscreen, toggleFullscreen, onViewChange, desktopLyrics,
 }: {
   p: Player;
   track: Track;
@@ -23,6 +24,7 @@ export function Stage({
   seekable: boolean;
   fullscreen: boolean;
   toggleFullscreen?: () => void;
+  onViewChange: (mode: Theme["visualStage"]) => void;
   desktopLyrics?: ReactNode;
 }) {
   const { lines, status, source: lyricSource, retry } = useLyrics(track);
@@ -33,6 +35,7 @@ export function Stage({
   const delay = dragDelay ?? savedDelay;
   const readPosition = useCallback(() => lyricPositionAt(p.readPlaybackPosition(), delay), [p.readPlaybackPosition, delay]);
   const playing = p.status === "playing";
+  const showLyrics = theme.visualStage === "lyrics";
   const current = useActiveLyric(lines, readPosition, playing);
   const remaining = secondsToNextLyric(lines, current, readPosition());
   const source = remaining === null ? lyricSource : lyricSource + " · 距下一句 " + remaining + " 秒";
@@ -51,7 +54,7 @@ export function Stage({
 
   return (
     <section className={"stage " + theme.stage + " palette-" + theme.stagePalette}
-      data-playing={p.status === "playing"} aria-label="沉浸播放"
+      data-playing={playing} data-view={theme.visualStage} aria-label="沉浸播放"
       style={track.artwork ? { "--stage-art": "url(" + JSON.stringify(new URL(track.artwork, document.baseURI).href) + ")" } as CSSProperties : undefined}>
       <header className="stage-top">
         <button onClick={close}><Icon name="down" />返回曲库</button>
@@ -61,7 +64,7 @@ export function Stage({
           </button>}
           {status === "ready" && <button onClick={() => setShowTiming(open => !open)} aria-expanded={showTiming}
             aria-controls="song-lyric-timing">歌词校准</button>}
-          <button onClick={lyrics}><Icon name="lyrics" size={15}/>导入 LRC</button>
+          {showLyrics && <button onClick={lyrics}><Icon name="lyrics" size={15}/>导入 LRC</button>}
           {desktopLyrics}
           <button onClick={appearance}><Icon name="settings" size={15}/>外观</button>
           {toggleFullscreen && <button onClick={toggleFullscreen} aria-pressed={fullscreen}>
@@ -69,6 +72,7 @@ export function Stage({
           </button>}
         </div>
       </header>
+      <StageModes view={theme.visualStage} onChange={onViewChange}/>
       {showTiming && status === "ready" && <div className="lyric-timing" id="song-lyric-timing" role="group" aria-label="本曲歌词校准">
         <label htmlFor="song-lyric-delay">本曲歌词</label>
         <button aria-label="歌词提前 0.1 秒" disabled={delay <= -maxLyricDelayMs} onClick={() => saveDelay(delay - 100)}>提前</button>
@@ -87,7 +91,9 @@ export function Stage({
         <output htmlFor="song-lyric-delay">{delayLabel}</output>
         <button disabled={!delay} onClick={() => saveDelay(0)}>重置</button>
       </div>}
-      <div className="stage-main">
+      {theme.visualStage === "vinyl" ? <VinylStage track={track}/> :
+        theme.visualStage === "spectrum" ? <SpectrumStage p={p} track={track} motion={theme.motion} showVinyl={() => onViewChange("vinyl")}/> :
+        <div className="stage-main">
         <div className="stage-record">
           <Cover track={track} size="large" />
           <h2>{track.title}</h2>
@@ -120,6 +126,16 @@ export function Stage({
           )}
         </div>
       </div>
+      }
+      {!showLyrics && <div className="visual-stage-caption" aria-label="当前舞台歌词">
+        {status === "ready" && current >= 0 && remaining === null ? <>
+          <TimedLyricText line={lines[current]} readPosition={readPosition} playing={playing}/>
+          {theme.translatedLyrics && lines[current].translation &&
+            <small className="verse-translation">{lines[current].translation}</small>}
+        </> : <small className="visual-lyric-status">{remaining !== null ? "距下一句 " + remaining + " 秒" :
+          status === "ready" ? "前奏" : status === "instrumental" ? "纯音乐" :
+          status === "loading" ? "正在读取歌词" : "暂无同步歌词"}</small>}
+      </div>}
       <footer className="stage-player">
         <div className="stage-progress progress">
           <time>{time(p.position)}</time>
