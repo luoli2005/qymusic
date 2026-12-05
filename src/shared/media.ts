@@ -19,6 +19,8 @@ export interface Track {
   bitrate?: number;
   codec?: string;
   lyrics?: LyricLine[];
+  /** Positive values display this recording's lyrics later, measured in milliseconds. */
+  lyricDelayMs?: number;
   platformId?: string;
   sourceUrl?: string;
   localFileId?: string;

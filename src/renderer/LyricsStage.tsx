@@ -3,8 +3,9 @@ import { Icon, ToolButton } from "./icons";
 import { originLabel, time, type Theme } from "./content";
 import { Cover, type Player } from "./panels";
 import { platformSongId } from "./player/controller";
-import { cinemaLyrics, currentLyric, platformLines, type LyricLine } from "../shared/lyrics";
+import { cinemaLyrics, currentLyric, lyricDelayMs, lyricPositionAt, lyricSeekPosition, maxLyricDelayMs, platformLines, type LyricLine } from "../shared/lyrics";
 import type { Track } from "./player";
+import "./lyric-timing.css";
 
 type Lyrics = { status: "ready" | "instrumental" | "loading" | "unavailable"; lines: LyricLine[] };
 const remoteLyrics = new Map<string, Lyrics>();
@@ -57,12 +58,26 @@ export function Stage({
   toggleFullscreen?: () => void;
 }) {
   const { lines, status, source, retry } = useLyrics(track);
+  const savedDelay = lyricDelayMs(track.lyricDelayMs);
+  const [showTiming, setShowTiming] = useState(false);
+  const [dragDelay, setDragDelay] = useState<number | null>(null);
+  const dragging = useRef(false);
+  const delay = dragDelay ?? savedDelay;
+  const lyricPosition = lyricPositionAt(p.position, delay);
   const cinema = theme.stage === "cinema";
-  const current = cinema ? -1 : currentLyric(lines, p.position);
-  const cue = cinema ? cinemaLyrics(lines, p.position) : null;
+  const current = cinema ? -1 : currentLyric(lines, lyricPosition);
+  const cue = cinema ? cinemaLyrics(lines, lyricPosition) : null;
   const translated = lines.some(line => line.translation);
   const scroller = useRef<HTMLDivElement>(null);
   const duration = p.duration || track.duration || 0;
+  const nextPosition = cue?.next ? lyricSeekPosition(cue.next.time, delay, duration) : null;
+  const delayLabel = delay === 0 ? "原始时间" : (delay < 0 ? "提前 " : "延后 ") + (Math.abs(delay) / 1000).toFixed(1) + " 秒";
+  function saveDelay(value: number) {
+    const next = lyricDelayMs(value);
+    dragging.current = false;
+    setDragDelay(null);
+    if (next !== savedDelay) p.addTracks([{ ...track, lyricDelayMs: next }]);
+  }
   useLayoutEffect(() => {
     const view = scroller.current;
     const item = view?.querySelector<HTMLElement>('[aria-current="true"]');
@@ -82,6 +97,8 @@ export function Stage({
           {translated && <button onClick={toggleTranslation} aria-pressed={theme.translatedLyrics}>
             译文
           </button>}
+          {status === "ready" && <button onClick={() => setShowTiming(open => !open)} aria-expanded={showTiming}
+            aria-controls="song-lyric-timing">歌词校准</button>}
           <button onClick={lyrics}><Icon name="lyrics" size={15}/>导入 LRC</button>
           <button onClick={appearance}><Icon name="settings" size={15}/>外观</button>
           {toggleFullscreen && <button onClick={toggleFullscreen} aria-pressed={fullscreen}>
@@ -89,6 +106,24 @@ export function Stage({
           </button>}
         </div>
       </header>
+      {showTiming && status === "ready" && <div className="lyric-timing" id="song-lyric-timing" role="group" aria-label="本曲歌词校准">
+        <label htmlFor="song-lyric-delay">本曲歌词</label>
+        <button aria-label="歌词提前 0.1 秒" disabled={delay <= -maxLyricDelayMs} onClick={() => saveDelay(delay - 100)}>提前</button>
+        <input id="song-lyric-delay" type="range" min={-maxLyricDelayMs} max={maxLyricDelayMs} step={100}
+          value={delay} aria-valuetext={delayLabel}
+          onPointerDown={() => { dragging.current = true; }}
+          onChange={event => {
+            const value = event.currentTarget.valueAsNumber;
+            if (dragging.current) setDragDelay(value);
+            else saveDelay(value);
+          }}
+          onPointerUp={event => saveDelay(event.currentTarget.valueAsNumber)}
+          onPointerCancel={() => { dragging.current = false; setDragDelay(null); }}
+          onBlur={event => { if (dragging.current) saveDelay(event.currentTarget.valueAsNumber); }}/>
+        <button aria-label="歌词延后 0.1 秒" disabled={delay >= maxLyricDelayMs} onClick={() => saveDelay(delay + 100)}>延后</button>
+        <output htmlFor="song-lyric-delay">{delayLabel}</output>
+        <button disabled={!delay} onClick={() => saveDelay(0)}>重置</button>
+      </div>}
       <div className="stage-main">
         <div className="stage-record">
           <Cover track={track} size="large" />
@@ -101,13 +136,13 @@ export function Stage({
             <div className="cinema-cues" aria-label="影院歌词">
               <div className="cinema-active" aria-current={cue.active ? "true" : undefined}>
                 <span className="verse-text">{cue.active?.words
-                  ? cue.active.words.map((word, n) => <span key={n} className={p.position < word.time ? "word-ahead" : ""}>{word.text}</span>)
+                  ? cue.active.words.map((word, n) => <span key={n} className={lyricPosition < word.time ? "word-ahead" : ""}>{word.text}</span>)
                   : cue.active?.text || "前奏"}</span>
                 {theme.translatedLyrics && cue.active?.translation &&
                   <small className="verse-translation">{cue.active.translation}</small>}
               </div>
-              {cue.next && <button className="cinema-next" disabled={!seekable}
-                onClick={() => cue.next && p.seek(cue.next.time)} title={"跳到 " + time(cue.next.time)}>
+              {cue.next && <button className="cinema-next" disabled={!seekable || nextPosition === null}
+                onClick={() => nextPosition !== null && p.seek(nextPosition)} title={nextPosition === null ? "超出音频时长" : "跳到 " + time(nextPosition)}>
                 {cue.next.text}
               </button>}
               <div className="lyric-source">{source}</div>
@@ -116,15 +151,19 @@ export function Stage({
             <>
               <div className="lyric-source">{source}</div>
               <div className="verse lyric-scroll" aria-label="同步歌词" ref={scroller}>
-                {lines.map((line, i) => (
-                  <button key={i} className={i === current ? "now" : ""} aria-current={i === current}
-                    disabled={!seekable} onClick={() => p.seek(line.time)} title={"跳到 " + time(line.time)}>
-                    <span className="verse-text">{i === current && line.words
-                      ? line.words.map((word, n) => <span key={n} className={p.position < word.time ? "word-ahead" : ""}>{word.text}</span>)
-                      : line.text}</span>
-                    {theme.translatedLyrics && line.translation && <small className="verse-translation">{line.translation}</small>}
-                  </button>
-                ))}
+                {lines.map((line, i) => {
+                  const target = lyricSeekPosition(line.time, delay, duration);
+                  return (
+                    <button key={i} className={i === current ? "now" : ""} aria-current={i === current}
+                      disabled={!seekable || target === null} onClick={() => target !== null && p.seek(target)}
+                      title={target === null ? "超出音频时长" : "跳到 " + time(target)}>
+                      <span className="verse-text">{i === current && line.words
+                        ? line.words.map((word, n) => <span key={n} className={lyricPosition < word.time ? "word-ahead" : ""}>{word.text}</span>)
+                        : line.text}</span>
+                      {theme.translatedLyrics && line.translation && <small className="verse-translation">{line.translation}</small>}
+                    </button>
+                  );
+                })}
               </div>
             </>
           ) : (

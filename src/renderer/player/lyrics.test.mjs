@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cinemaLyrics, currentLyric, parseLrc, platformLines } from "../../shared/lyrics.ts";
+import { cinemaLyrics, currentLyric, lyricDelayMs, lyricPositionAt, lyricSeekPosition, parseLrc, platformLines } from "../../shared/lyrics.ts";
+import { initialState, restore, serialize } from "./storage.ts";
 
 test("timelines expand repeated timestamps and keep the intro unhighlighted", () => {
   const lines = parseLrc("[ar:Artist]\n[offset:150]\n[00:02.50][00:06.50]One [voice]\n[00:10:250]Two");
@@ -31,4 +32,24 @@ test("cinema cues show the next line before the first timestamp and no next line
   assert.deepEqual(cinemaLyrics(lines, 2), { active: first, next: second });
   assert.deepEqual(cinemaLyrics(lines, 9), { active: second, next: null });
   assert.deepEqual(cinemaLyrics([], 9), { active: null, next: null });
+});
+
+test("calibration adjusts lyric seeking after the LRC's own offset and cannot seek past the recording", () => {
+  const [line] = parseLrc("[offset:200]\n[00:04.00]<00:04.00>First <00:04.60>word");
+  assert.equal(lyricSeekPosition(line.time, 500, 8), 4.3);
+  assert.equal(lyricSeekPosition(line.words[1].time, -500, 8), 3.9);
+  assert.equal(lyricPositionAt(3.9, -500), line.words[1].time);
+  assert.equal(lyricSeekPosition(0.2, -500, 8), 0);
+  assert.equal(lyricSeekPosition(7.5, 500, 8), null);
+  assert.equal(lyricSeekPosition(7.5, 500, 0), 8);
+});
+
+test("each recording retains its own lyric correction across a library reload", () => {
+  const first = { id: "qq:1", artist: "A", title: "Song", origin: "qq", lyricDelayMs: -300 };
+  const second = { id: "netease:1", artist: "A", title: "Song", origin: "netease" };
+  const state = restore(serialize({ ...initialState(), library: [first, second], queue: [first, second], current: first }));
+  assert.equal(lyricDelayMs(state.current.lyricDelayMs), -300);
+  assert.equal(lyricDelayMs(state.queue[1].lyricDelayMs), 0);
+  assert.equal(lyricDelayMs(Infinity), 0);
+  assert.equal(lyricDelayMs(-60000), -5000);
 });
