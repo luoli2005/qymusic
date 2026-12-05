@@ -92,6 +92,16 @@ function App() {
   const [theme, updateTheme] = useState<Theme>(() =>
     readTheme(readSaved("qiyin-theme", defaultTheme)),
   );
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
+  useEffect(() => {
+    if (theme.mode !== "system") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setSystemDark(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, [theme.mode]);
+  const appearance = theme.mode === "system" ? (systemDark ? "dark" : "light") : theme.mode;
   const [message, msg] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lrcRef = useRef<HTMLInputElement>(null);
@@ -438,7 +448,7 @@ function App() {
     <div
       className={
         "shell " +
-        theme.mode +
+        appearance +
         " " +
         theme.density +
         " accent-" +

@@ -400,6 +400,7 @@ export function Preferences({
           <span>外观</span>
           <Choice
             a={[
+              ["system", "跟随系统"],
               ["dark", "深色"],
               ["light", "浅色"],
             ]}

@@ -28,7 +28,7 @@ export function time(s: number = 0) {
   return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
 }
 export type Theme = {
-  mode: "dark" | "light";
+  mode: "system" | "dark" | "light";
   accent: "peach" | "mint" | "violet";
   density: "comfortable" | "compact";
   motion: boolean;
@@ -39,7 +39,7 @@ export type Theme = {
   fontSize: "normal" | "large";
 };
 export const defaultTheme: Theme = {
-  mode: "dark",
+  mode: "system",
   accent: "peach",
   density: "comfortable",
   motion: true,
@@ -55,7 +55,7 @@ export function readTheme(value: unknown): Theme {
     unknown
   >;
   return {
-    mode: o.mode === "light" ? "light" : "dark",
+    mode: o.mode === "light" || o.mode === "dark" ? o.mode : "system",
     accent: o.accent === "mint" || o.accent === "violet" ? o.accent : "peach",
     density: o.density === "compact" ? "compact" : "comfortable",
     motion: typeof o.motion === "boolean" ? o.motion : true,
