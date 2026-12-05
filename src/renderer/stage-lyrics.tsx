@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from "react";
-import { currentLyric, lyricSeekPosition, type LyricLine, type LyricInterlude } from "../shared/lyrics";
+import { currentLyric, lyricSeekPosition, showLineTranslation, type LyricLine, type LyricInterlude } from "../shared/lyrics";
 import { time, type Theme } from "./content";
 import { Icon } from "./icons";
 import "./stage-lyrics.css";
@@ -97,7 +97,7 @@ export function LyricReader({ lines, current, readPosition, playing, source, gap
     observer.observe(view);
     observer.observe(item);
     return () => observer.disconnect();
-  }, [following, current, lines, theme.motion, theme.stage, theme.stagePalette, theme.translatedLyrics, theme.fontSize]);
+  }, [following, current, lines, theme.motion, theme.stage, theme.stagePalette, theme.translatedLyrics, theme.translationScope, theme.fontSize]);
 
   function browse() {
     const view = scroller.current;
@@ -138,7 +138,7 @@ export function LyricReader({ lines, current, readPosition, playing, source, gap
           }}
           title={target === null ? "超出音频时长" : "跳到 " + time(target)}>
           {active ? <TimedLyricText line={line} readPosition={readPosition} playing={playing}/> : <span className="verse-text">{line.text}</span>}
-          {theme.translatedLyrics && line.translation && <small className="verse-translation">{line.translation}</small>}
+          {theme.translatedLyrics && line.translation && showLineTranslation(theme.translationScope, index, current, !!gap) && <small dir="auto" className="verse-translation">{line.translation}</small>}
         </button>;
       })}
     </div>

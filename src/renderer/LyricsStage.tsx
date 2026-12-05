@@ -132,7 +132,9 @@ export function Stage({
               </div>
               {cue.next && <button className="cinema-next" disabled={!seekable || nextPosition === null}
                 onClick={() => nextPosition !== null && p.seek(nextPosition)} title={nextPosition === null ? "超出音频时长" : "跳到 " + time(nextPosition)}>
-                {cue.next.text}
+                <span dir="auto">{cue.next.text}</span>
+                {theme.translatedLyrics && theme.translationScope !== "current" && cue.next.translation &&
+                  <small className="verse-translation" dir="auto">{cue.next.translation}</small>}
               </button>}
               <div className="lyric-source">{lyricSource}</div>
             </div>

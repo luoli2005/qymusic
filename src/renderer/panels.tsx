@@ -486,6 +486,14 @@ export function Preferences({
           />
         </div>
         <div className="prefrow">
+          <span>译文显示范围</span>
+          <Choice
+            a={[["current", "仅当前句"], ["next", "当前和下句"], ["all", "全部歌词"]]}
+            v={theme.translationScope}
+            set={(v) => set("translationScope", v as Theme["translationScope"])}
+          />
+        </div>
+        <div className="prefrow">
           <span>歌词背景</span>
           <Choice
             a={[

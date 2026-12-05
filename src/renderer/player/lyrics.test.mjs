@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cinemaLyrics, currentLyric, lyricInterlude, lyricDelayMs, lyricPositionAt, lyricSeekPosition, parseLrc, platformLines, secondsToNextLyric } from "../../shared/lyrics.ts";
+import { showLineTranslation, cinemaLyrics, currentLyric, lyricInterlude, lyricDelayMs, lyricPositionAt, lyricSeekPosition, parseLrc, platformLines, secondsToNextLyric } from "../../shared/lyrics.ts";
 import { initialState, restore, serialize } from "./storage.ts";
 
 test("timelines expand repeated timestamps and keep the intro unhighlighted", () => {
@@ -106,4 +106,17 @@ test("interlude markers follow the measured end of the previous word and restart
   assert.ok(Math.abs(atHalf.progress-0.5)<1e-9);
   assert.equal(lyricInterlude(rows,0,16.661),null);
   assert.equal(lyricInterlude(rows,0,5).seconds,12);
+});
+
+test("translation scope follows the singing line, next cue and the instrumental gap", () => {
+  const visible = (scope, current, gap = false) =>
+    [0, 1, 2, 3].filter(index => showLineTranslation(scope, index, current, gap));
+  assert.deepEqual(visible("all", -1, true), [0, 1, 2, 3]);
+  assert.deepEqual(visible("current", -1, true), []);
+  assert.deepEqual(visible("next", -1, true), [0]);
+  assert.deepEqual(visible("current", 1), [1]);
+  assert.deepEqual(visible("next", 1), [1, 2]);
+  assert.deepEqual(visible("next", 2, true), [3]);
+  assert.deepEqual(visible("current", 2, true), []);
+  assert.deepEqual(visible("next", 3), [3]);
 });

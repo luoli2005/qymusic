@@ -143,6 +143,14 @@ export function currentLyric(lines: LyricLine[], position: number) {
   return left - 1;
 }
 
+export type TranslationScope = 'current' | 'next' | 'all';
+
+export function showLineTranslation(scope: TranslationScope, index: number, current: number, inGap: boolean) {
+  if (index < 0) return false;
+  if (scope === 'all') return true;
+  return (!inGap && index === current) || (scope === 'next' && index === current + 1);
+}
+
 export type LyricInterlude = { intro: boolean; seconds: number; progress: number };
 
 export function lyricInterlude(lines: LyricLine[], current: number, position: number): LyricInterlude | null {

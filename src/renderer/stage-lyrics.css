@@ -66,3 +66,4 @@
 .interlude-dots i { width: .42em; height: .42em; border: 1px solid currentColor; border-radius: 50%; opacity: .55; }
 .interlude-dots i[data-passed=true] { background: currentColor; }
 .interlude-dots i[data-current=true] { background: var(--stage-focus); color: var(--stage-focus); opacity: 1; }
+.cinema-next .verse-translation { display: block; margin-top: .25em; font-size: .8em; font-weight: 450; }

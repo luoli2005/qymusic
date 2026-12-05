@@ -1,3 +1,4 @@
+import type { TranslationScope } from "../shared/lyrics";
 import type { Track } from "./player";
 import { isVisualStage, type StageScene } from "../shared/stage";
 import { providerLabels } from "./player/platformTrack";
@@ -37,6 +38,7 @@ export type Theme = StageScene & {
   stage: "side" | "center" | "cinema";
   stagePalette: "cover" | "paper" | "night";
   translatedLyrics: boolean;
+  translationScope: TranslationScope;
   sideOrder: "library" | "playlists";
   fontSize: "normal" | "large";
 };
@@ -52,6 +54,7 @@ export const defaultTheme: Theme = {
   sceneIntensity: 65,
   stagePalette: "cover",
   translatedLyrics: true,
+  translationScope: "all",
   sideOrder: "library",
   fontSize: "normal",
 };
@@ -72,6 +75,7 @@ export function readTheme(value: unknown): Theme {
     sceneIntensity: scenePercent(o.sceneIntensity, defaultTheme.sceneIntensity),
     stagePalette: o.stagePalette === "paper" || o.stagePalette === "night" ? o.stagePalette : "cover",
     translatedLyrics: typeof o.translatedLyrics === "boolean" ? o.translatedLyrics : true,
+    translationScope: o.translationScope === "current" || o.translationScope === "next" ? o.translationScope : "all",
     sideOrder: o.sideOrder === "playlists" ? "playlists" : "library",
     fontSize: o.fontSize === "large" ? "large" : "normal",
   };

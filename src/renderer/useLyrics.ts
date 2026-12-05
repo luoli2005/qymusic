@@ -43,6 +43,8 @@ export function useLyrics(track: Track | null) {
   };
   const origin = local ? (track?.lyricSource === 'edited' ? '本地编辑' : '本地 LRC') : provider ? originLabel[provider] + '歌词' : '';
   const timing = result.lines.some(line => line.words?.length) ? '逐词' : '逐行';
-  return {...result, source: origin && result.status === 'ready' ? origin + ' · ' + timing : origin,
+  const translation = result.lines.some(line => line.translation)
+    ? local ? '随附译文' : provider ? originLabel[provider] + '原译' : '' : '';
+  return {...result, source: origin && result.status === 'ready' ? [origin, timing, translation].filter(Boolean).join(' · ') : origin,
     retry: key && window.desktop?.getPlatformLyrics ? () => {setLast(undefined);setAttempt(n => n + 1);} : undefined};
 }
