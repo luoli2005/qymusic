@@ -238,6 +238,23 @@ test('reload preserves favorites, lists, local file bindings and paused position
   assert.deepEqual(restored.queue.map(t => t.id), ['n', 'b']);
 });
 
+test('mixed-source batch adds count new recordings and keep the selected order across reload', () => {
+  const { player, storage, view } = setup();
+  const qq = { ...online, id:'qq:42', origin:'qq', platformId:'42' };
+  player.addTracks([online, qq, first]);
+  const playlist = player.createPlaylist('Mixed');
+  player.setQueue([first]);
+  assert.equal(player.addToPlaylist(playlist, [online.id]), 1);
+  assert.equal(player.addToPlaylist(playlist, [qq.id, online.id, 'removed', first.id, qq.id]), 2);
+  const saved = view().playlists;
+  assert.equal(player.addToPlaylist(playlist, [qq.id, first.id]), 0);
+  assert.equal(view().playlists, saved);
+  assert.equal(player.addToPlaylist('missing', [qq.id]), 0);
+  const restored = new PlayerController({ storage }).getSnapshot();
+  assert.deepEqual(restored.playlists[0].trackIds, [online.id, qq.id, first.id]);
+  assert.deepEqual(restored.queue.map(track => track.id), [first.id]);
+});
+
 test('external pages advance only on a verified complete event for the active session', async () => {
   let emit, session, releaseClose;
   const provider = {

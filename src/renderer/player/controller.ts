@@ -832,20 +832,22 @@ export class PlayerController {
     this.update({ playlists: this.state.playlists.filter(p => p.id !== id) }, true);
   };
 
-  addToPlaylist = (id: string, trackIds: string[]): void => {
+  addToPlaylist = (id: string, trackIds: string[]): number => {
+    const playlist = this.state.playlists.find(p => p.id === id);
+    if (!playlist) return 0;
     const library = new Set(this.state.library.map(t => t.id));
-    const additions = trackIds.filter(key => library.has(key));
-    this.update({ playlists: this.state.playlists.map(p => {
-      if (p.id !== id) return p;
-      const existing = new Set(p.trackIds);
-      const newIds = additions.filter(key => !existing.has(key));
-      const combined = [...new Set([...p.trackIds, ...newIds])];
-      if (!p.origin) return { ...p, trackIds: combined };
-      const added = new Set(newIds);
-      return { ...p, trackIds: combined, origin: { ...p.origin,
-        manualTrackIds: [...new Set([...(p.origin.manualTrackIds ?? []), ...newIds])],
-        excludedTrackIds: p.origin.excludedTrackIds?.filter(key => !added.has(key)) } };
-    }) }, true);
+    const existing = new Set(playlist.trackIds);
+    const additions = [...new Set(trackIds)].filter(key => library.has(key) && !existing.has(key));
+    if (!additions.length) return 0;
+    const updated = { ...playlist, trackIds: [...playlist.trackIds, ...additions] };
+    if (playlist.origin) {
+      const added = new Set(additions);
+      updated.origin = { ...playlist.origin,
+        manualTrackIds: [...new Set([...(playlist.origin.manualTrackIds ?? []), ...additions])],
+        excludedTrackIds: playlist.origin.excludedTrackIds?.filter(key => !added.has(key)) };
+    }
+    this.update({ playlists: this.state.playlists.map(p => p === playlist ? updated : p) }, true);
+    return additions.length;
   };
 
   removeFromPlaylist = (id: string, trackIds: string[]): void => {

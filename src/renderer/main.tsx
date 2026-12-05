@@ -22,6 +22,7 @@ import {
   type Shared,
 } from "./panels";
 import "./style.css";
+import { PlaylistDestination } from "./LibrarySelection";
 import { platformSongId } from "./player/controller";
 import { describeQQQuality, qqQualityLabel } from "./player/quality";
 import { isQQQualityPreference } from "../shared/playback";
@@ -72,8 +73,10 @@ function App() {
   }, [artworkId, currentId, provider, hasArtwork]);
   const [page, go] = useState<Page>("home"),
     [query, search] = useState("");
+  const [searchOrigin, setSearchOrigin] = useState("all");
+  const [selection, setSelection] = useState<Set<string> | null>(null);
   const [visibleCount, setVisibleCount] = useState(250);
-  useEffect(() => setVisibleCount(250), [page, query]);
+  useEffect(() => setVisibleCount(250), [page, query, searchOrigin]);
   const [dialog, setDialog] = useState(""),
     [stage, setStage] = useState(false),
     [showQueue, setQueuePanel] = useState(false);
@@ -81,7 +84,7 @@ function App() {
   const [rowAction, row] = useState<Track | null>(null),
     [name, setName] = useState(""),
     [nameMode, setNameMode] = useState("create");
-  const [afterCreate, assignAfter] = useState<Track | null>(null),
+  const [afterCreate, assignAfter] = useState<string[]>([]),
     [confirm, ask] = useState<Confirm | null>(null);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>(() =>
     readSaved("qiyin-bookmarks", []),
@@ -136,6 +139,7 @@ function App() {
   }, [bookmarks]);
   const change = (v: Page) => {
     go(v);
+    setSearchOrigin("all");
     search("");
     setQueuePanel(false);
     viewRef.current?.scrollTo({ top: 0 });
@@ -145,6 +149,10 @@ function App() {
   const libraryById = React.useMemo(
     () => new Map(p.library.map((t) => [t.id, t])),
     [p.library],
+  );
+  const selectedIds = React.useMemo(
+    () => Array.from(selection ?? []).filter((id) => libraryById.has(id)),
+    [selection, libraryById],
   );
   const featured = demos
     .map((t) => libraryById.get(t.id))
@@ -163,6 +171,7 @@ function App() {
           : p.library;
   const searchRows = query.trim()
     ? p.library.filter((t) =>
+        (searchOrigin === "all" || t.origin === searchOrigin) &&
         [t.title, t.artist, t.album, originLabel[t.origin]]
           .join(" ")
           .toLowerCase()
@@ -170,6 +179,18 @@ function App() {
       )
     : rows;
   const home = page === "home" && !query.trim();
+  const selectionRows = home ? searchRows.slice(0, 6) : searchRows;
+  const allInViewSelected = !!selection && selectionRows.length > 0 && selectionRows.every((t) => selection.has(t.id));
+  function selectRows(ids: string[], checked: boolean) {
+    setSelection((current) => {
+      const next = new Set(current);
+      for (const id of ids) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  }
   const title = query.trim()
     ? "搜索结果"
     : playlist?.name ||
@@ -239,7 +260,8 @@ function App() {
         if (stage && document.fullscreenElement) return;
         if (stage) setStage(false);
         else if (showQueue) setQueuePanel(false);
-        else if (query) search("");
+        else if (query) { search(""); setSearchOrigin("all"); }
+        else if (selection) setSelection(null);
         return;
       }
       if (
@@ -254,7 +276,7 @@ function App() {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [dialog, stage, showQueue, query, p, playing, confirm]);
+  }, [dialog, stage, showQueue, query, p, playing, confirm, selection]);
   const onboard = (
     items: Track[],
     newList?: string,
@@ -324,8 +346,8 @@ function App() {
       notify(cleanError(e));
     }
   }
-  function create(forTrack: Track | null = null) {
-    assignAfter(forTrack);
+  function create(trackIds: string[] = []) {
+    assignAfter(trackIds);
     setNameMode("create");
     setName("");
     setDialog("name");
@@ -339,9 +361,10 @@ function App() {
       notify("歌单已重命名");
     } else {
       const id = p.createPlaylist(v);
-      if (afterCreate) p.addToPlaylist(id, [afterCreate.id]);
+      const count = afterCreate.length ? p.addToPlaylist(id, afterCreate) : 0;
+      if (afterCreate.length) setSelection(null);
       change(id);
-      notify(afterCreate ? "已加入新歌单" : "歌单已创建");
+      notify(count ? `已将 ${count} 首歌曲加入新歌单` : "歌单已创建");
     }
     close();
   }
@@ -475,10 +498,13 @@ function App() {
               aria-label="搜索曲库"
               placeholder="搜索歌曲、艺人…"
               value={query}
-              onChange={(e) => search(e.target.value)}
+              onChange={(e) => {
+                search(e.target.value);
+                if (!e.target.value.trim()) setSearchOrigin("all");
+              }}
             />
             {query ? (
-              <button aria-label="清除搜索" onClick={() => search("")}>
+              <button aria-label="清除搜索" onClick={() => { search(""); setSearchOrigin("all"); }}>
                 <Icon name="close" size={13} />
               </button>
             ) : (
@@ -600,7 +626,7 @@ function App() {
               onOpen={change}
             />
           )}
-          {(!isProvider || query || searchRows.length > 0) && (
+          {(!isProvider || query || searchRows.length > 0 || selection) && (
             <>
               <div className="sectionhead">
                 <div>
@@ -624,7 +650,10 @@ function App() {
                   </button>
                 ) : (
                   <div className="list-tools">
-                    {searchRows.length > 0 && (
+                    {searchRows.length > 0 && !selection && (
+                      <button className="textbutton" onClick={() => setSelection(new Set())}>多选</button>
+                    )}
+                    {searchRows.length > 0 && !selection && (
                       <button
                         className="quiet smallbtn"
                         onClick={() => p.playTrack(searchRows[0], searchRows)}
@@ -643,11 +672,31 @@ function App() {
                   </div>
                 )}
               </div>
+              {query.trim() && (
+                <label className="search-source-filter">来源
+                  <select aria-label="筛选搜索来源" value={searchOrigin} onChange={(event) => setSearchOrigin(event.target.value)}>
+                    <option value="all">全部来源</option>
+                    {Object.entries(originLabel).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+                  </select>
+                </label>
+              )}
+              {selection && (
+                <div className="library-selection" role="group" aria-label="批量选择歌曲">
+                  <strong aria-live="polite">已选 {selectedIds.length} 首</strong>
+                  {selectionRows.length > 0 && <button className="textbutton" onClick={() =>
+                    selectRows(selectionRows.map((track) => track.id), !allInViewSelected)
+                  }>{allInViewSelected ? "取消选择这" : "全选这"} {selectionRows.length} 首</button>}
+                  <button className="quiet smallbtn" disabled={!selectedIds.length} onClick={() => setDialog("batch-assign")}>
+                    <Icon name="playlist" size={14} />加入歌单
+                  </button>
+                  <button className="textbutton" onClick={() => setSelection(null)}>取消多选</button>
+                </div>
+              )}
               {searchRows.length ? (
                 <>
                   <div className="tracklist" role="table" aria-label="歌曲列表">
                     <div className="trackhead rowgrid" role="row">
-                      <span>#</span>
+                      <span>{selection ? "选择" : "#"}</span>
                       <span>歌曲 / 艺人</span>
                       <span className="albumcol">专辑</span>
                       <span>来源</span>
@@ -663,12 +712,16 @@ function App() {
                         return (
                           <div
                             className={
-                              "trackrow rowgrid " + (active ? "current" : "")
+                              "trackrow rowgrid " + (active ? "current " : "") + (selection?.has(t.id) ? "is-selected" : "")
                             }
                             key={t.id}
                             role="row"
                           >
-                            <button
+                            {selection ? (
+                              <input className="track-check" type="checkbox" checked={selection.has(t.id)}
+                                aria-label={`选择 ${t.title} · ${t.artist} · ${originLabel[t.origin]}`}
+                                onChange={(event) => selectRows([t.id], event.target.checked)} />
+                            ) : <button
                               className="indexbtn"
                               aria-label={"播放 " + t.title}
                               onClick={() =>
@@ -694,11 +747,12 @@ function App() {
                                   size={14}
                                 />
                               </i>
-                            </button>
+                            </button>}
                             <button
                               className="songcell"
+                              aria-pressed={selection ? selection.has(t.id) : undefined}
                               onClick={() =>
-                                active
+                                selection ? selectRows([t.id], !selection.has(t.id)) : active
                                   ? p.togglePlayback()
                                   : p.playTrack(t, searchRows)
                               }
@@ -721,11 +775,11 @@ function App() {
                             <span className="durcol">
                               {t.duration ? time(t.duration) : "—"}
                             </span>
-                            <ToolButton
+                            {selection ? <span /> : <ToolButton
                               name="more"
                               label={t.title + "的更多操作"}
                               onClick={() => listbutton(t)}
-                            />
+                            />}
                           </div>
                         );
                       })}
@@ -1209,28 +1263,20 @@ function App() {
           </div>
         </Modal>
       )}
-      {dialog === "assign" && rowAction && (
-        <Modal title="加入歌单" onClose={close}>
-          <div className="menu-actions">
-            {p.playlists.map((pl) => (
-              <button
-                key={pl.id}
-                onClick={() => {
-                  p.addToPlaylist(pl.id, [rowAction.id]);
-                  notify("已加入「" + pl.name + "」");
-                  close();
-                }}
-              >
-                <Icon name="playlist" />
-                {pl.name}
-              </button>
-            ))}
-            <button onClick={() => create(rowAction)}>
-              <Icon name="add" />
-              新建歌单
-            </button>
-          </div>
-        </Modal>
+      {(dialog === "batch-assign" || (dialog === "assign" && rowAction)) && (
+        <PlaylistDestination playlists={p.playlists}
+          count={dialog === "batch-assign" ? selectedIds.length : 1}
+          onClose={close}
+          onChoose={(id) => {
+            const ids = dialog === "batch-assign" ? selectedIds : [rowAction!.id];
+            const added = p.addToPlaylist(id, ids);
+            const title = p.playlists.find((item) => item.id === id)?.name;
+            notify(added ? `已向「${title}」加入 ${added} 首歌曲` : "所选歌曲已在歌单中");
+            if (dialog === "batch-assign") setSelection(null);
+            close();
+          }}
+          onCreate={() => create(dialog === "batch-assign" ? selectedIds : [rowAction!.id])}
+        />
       )}
       {dialog === "name" && (
         <Modal
