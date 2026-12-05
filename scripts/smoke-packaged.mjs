@@ -103,7 +103,23 @@ try {
   await until('second demo decoding and system media metadata',()=>evaluate(nativeTrack('雨的侧面')));
   await click('播放队列');
   await until('four demo tracks in the queue',()=>evaluate("document.querySelector('aside[aria-label=播放队列]')?.innerText.includes('天亮以前')"));
-  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: two recordings, play/pause, resumed progress, system media titles and queue.`);
+  await click('桌面歌词');
+  const overlayTarget = await until('independent desktop lyrics window', async () => {
+    const {targetInfos} = await send('Target.getTargets');
+    return targetInfos.find(t => t.type === 'page' && t.url === 'qyapp://app/desktop-lyrics.html');
+  });
+  const overlay = await send('Target.attachToTarget', {targetId: overlayTarget.targetId, flatten: true});
+  const readOverlay = async expression => {
+    const result = await send('Runtime.evaluate', {expression, returnByValue:true, userGesture:true}, overlay.sessionId);
+    assert.ok(!result.exceptionDetails, 'Desktop lyrics action failed');
+    return result.result.value;
+  };
+  await until('current song in isolated overlay', () => readOverlay("document.querySelector('.track strong')?.textContent === '雨的侧面' && !window.desktop && !!window.lyricWindow"));
+  await readOverlay("document.querySelector('[aria-label=暂停]').click()");
+  await until('overlay pauses the primary player', () => evaluate("navigator.mediaSession.playbackState === 'paused'"));
+  await readOverlay("document.querySelector('[aria-label=关闭桌面歌词]').click()");
+  await until('closing resets the library button', () => evaluate("document.querySelector('.side-bottom button[aria-pressed]')?.getAttribute('aria-pressed') === 'false'"));
+  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: two recordings, play/pause, resumed progress, system media titles, queue and floating desktop lyrics.`);
 } finally {
   app.kill();
   const exited=await Promise.race([stopped.then(()=>true),wait(3000,false,{ref:false})]);
