@@ -75,8 +75,8 @@ export function CatalogSearch({seed, player, library, assign, notify}: {
       </select>
       <button className="catalog-submit" type="submit" disabled={!draft.trim()}>搜索</button>
     </form>
-    {request.query ? providers.filter(id => source === 'all' || source === id).map(id => <Results key={id + ':' + request.revision} query={request.query}
-      provider={id} player={player} library={library} assign={assign} notify={notify}/>) :
+    {request.query ? <div className="catalog-groups">{providers.filter(id => source === 'all' || source === id).map(id => <Results key={id + ':' + request.revision} query={request.query}
+      provider={id} player={player} library={library} assign={assign} notify={notify}/>)}</div> :
       <p className="catalog-hint">搜索 QQ 音乐和网易云音乐，把找到的歌加入同一张歌单。</p>}
   </section>;
 }

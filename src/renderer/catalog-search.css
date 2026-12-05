@@ -25,3 +25,10 @@
 .catalog-song small { margin-top: 3px; }
 .catalog-results time { font-size: 12px; font-variant-numeric: tabular-nums; }
 .catalog-more { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); padding: 9px 4px; }
+.catalog-page { container-type: inline-size; }
+.catalog-groups { display: grid; gap: 12px; }
+@container (min-width: 800px) {
+  .catalog-groups:has(> section:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .catalog-groups:has(> section:nth-child(2)) li { gap: 2px; }
+  .catalog-results { min-width: 0; }
+}
