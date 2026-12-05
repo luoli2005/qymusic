@@ -1,6 +1,7 @@
 'use strict';
 
 const { readPrefix } = require('./audio-info.cjs');
+const { decryptQrc } = require('qrc-decoder');
 
 const MAX_RESPONSE = 1024 * 1024;
 const MAX_TEXT = 256 * 1024;
@@ -28,6 +29,27 @@ function unpackQQ(value) {
   }
 }
 
+// Online QRC carries a compressed XML lyric sheet inside hex blocks. Keep
+// only the timed text of the original track. Artwork, audio and login use other APIs.
+function qqWordSheet(value) {
+  if (typeof value !== 'string' || !value.length || value.length > 64 * 1024 ||
+      value.length % 16 !== 0 || !/^[\da-f]+$/i.test(value)) return '';
+  try {
+    const xml = decryptQrc(value);
+    if (Buffer.byteLength(xml) > MAX_TEXT || xml.includes('\0')) return '';
+    const sheet = /<Lyric_1\b[^<>]*?\bLyricContent="([\s\S]*?)"\s*\/>/i.exec(xml)?.[1];
+    if (!sheet) return '';
+    const entities = { amp:'&', lt:'<', gt:'>', quot:'"', apos:"'" };
+    const text = sheet.replace(/&(amp|lt|gt|quot|apos|#\d{1,7}|#x[\da-f]{1,6});/gi, (literal, entity) => {
+      if (Object.hasOwn(entities, entity)) return entities[entity];
+      if (entity[0] !== '#') return literal;
+      const point = entity[1].toLowerCase() === 'x' ? parseInt(entity.slice(2), 16) : Number(entity.slice(1));
+      return point > 0 && point <= 0x10ffff && !(point >= 0xd800 && point <= 0xdfff) ? String.fromCodePoint(point) : literal;
+    });
+    return /^\[\d{1,8},\d{1,8}\].+?\(\d{1,8},\d{1,8}\)/m.test(text) ? text : '';
+  } catch { return ''; }
+}
+
 function lyrics(lrc, translation) {
   if (!lrc) return unavailable();
   const rows = lrc.split('\n').filter(line => timestamp.test(line))
@@ -47,9 +69,10 @@ async function getPlatformLyrics(input, fetchPage = fetch) {
     url = 'https://u.y.qq.com/cgi-bin/musicu.fcg';
     options.method = 'POST';
     options.headers = { 'Content-Type': 'application/json' };
-    options.body = JSON.stringify({ lyric: {
+    const lyric = {
       module: 'music.musichallSong.PlayLyricInfo', method: 'GetPlayLyricInfo', param: { songMID: id, trans: 1 },
-    } });
+    };
+    options.body = JSON.stringify({ lyric, word: { ...lyric, param: { ...lyric.param, qrc: 1, crypt: 0 } } });
   } else {
     return unavailable();
   }
@@ -76,7 +99,14 @@ async function getPlatformLyrics(input, fetchPage = fetch) {
     const result = data.lyric?.data;
     if (data.code !== 0 || data.lyric?.code !== 0 || !Number.isSafeInteger(result?.songID) || result.songID <= 0 ||
       (result.track?.mid && result.track.mid !== id) || (result.crypt ?? 0) !== 0) return unavailable();
-    return lyrics(unpackQQ(result.lyric), unpackQQ(result.trans));
+    const original = lyrics(unpackQQ(result.lyric), unpackQQ(result.trans));
+    const word = data.word?.data;
+    if (original.status === 'instrumental' || data.word?.code !== 0 || word?.qrc !== 1 ||
+        word.songID !== result.songID || (word.track?.mid && word.track.mid !== id)) return original;
+    const wordTiming = qqWordSheet(word.lyric);
+    if (!wordTiming) return original;
+    const translation = original.translation || unpackQQ(result.trans) || unpackQQ(word.trans);
+    return { ...original, status:'ready', wordTiming, wordFormat:'qrc', ...(translation && { translation }) };
   } catch {
     return unavailable();
   }

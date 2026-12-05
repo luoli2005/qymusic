@@ -59,7 +59,7 @@ declare global {
       getArtworkThumbnail(url: string): Promise<string | null>;
       getPlatformLyrics(input: { provider: MusicProvider; id: string }): Promise<{
         status: 'ready' | 'instrumental' | 'unavailable'; lrc?: string; translation?: string;
-        wordTiming?: string; wordTranslation?: string;
+        wordTiming?: string; wordTranslation?: string; wordFormat?: 'yrc' | 'qrc';
       }>;
       resolvePlatformAudio(input: PlatformAudioRequest): Promise<PlatformAudioResult>;
       openQQEngine: QQEngineBridge['openQQEngine'];

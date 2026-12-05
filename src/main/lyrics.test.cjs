@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { getPlatformLyrics } = require('./lyrics.cjs');
+const { encryptQrc } = require('qrc-decoder');
 
 const netease = { provider: 'netease', id: '1234' };
 const qq = { provider: 'qq', id: '00abcD33' };
@@ -50,7 +51,8 @@ test('QQ requests the stable recording MID and decodes public LRC with optional 
     assert.equal(url, 'https://u.y.qq.com/cgi-bin/musicu.fcg');
     assert.equal(options.method, 'POST');
     assert.equal(options.credentials, 'omit');
-    const request = JSON.parse(options.body).lyric;
+    const {lyric:request,word} = JSON.parse(options.body);
+    assert.deepEqual(word.param, { songMID: qq.id, trans:1, qrc:1, crypt:0 });
     assert.deepEqual(request.param, { songMID: qq.id, trans: 1 });
     return Response.json(qqPayload({ track: { mid: qq.id }, lyric: encoded(lrc), trans: encoded(translation) }));
   });
@@ -59,6 +61,18 @@ test('QQ requests the stable recording MID and decodes public LRC with optional 
   assert.deepEqual(plain, { status: 'ready', lrc });
   const instrumental = await getPlatformLyrics(qq, json(qqPayload({ lyric: encoded('[ar:fixture]\n[00:00.00]纯音乐，请欣赏') })));
   assert.deepEqual(instrumental, { status: 'instrumental' });
+});
+
+test('QQ reads the word sheet and keeps its line translation for the same recording', async () => {
+  const sheet = '[1250,1050]Test (1250,500)&amp; (1750,50)go(1800,500)';
+  const lyric = encryptQrc('<QrcInfos><LyricInfo><Lyric_1 LyricType="1" LyricContent="' + sheet + '" /></LyricInfo></QrcInfos>');
+  const data = qqPayload({track:{mid:qq.id},lyric:encoded(lrc),trans:encoded(translation)});
+  const word = {songID:1234,track:{mid:qq.id},qrc:1,crypt:0,lyric};
+  const get = fields => getPlatformLyrics(qq,json({...data,word:{code:0,data:{...word,...fields}}}));
+  assert.deepEqual(await get({}), {status:'ready',lrc,translation,wordFormat:'qrc',wordTiming:sheet.replace('&amp;', '&')});
+  for (const fields of [{lyric:'garbage'}, {lyric:'00'.repeat(32769)}, {songID:4321}, {track:{mid:'other'}}, {qrc:0}]) {
+    assert.deepEqual(await get(fields),{status:'ready',lrc,translation});
+  }
 });
 
 test('mismatched, encrypted or malformed QQ responses and unsupported inputs are unavailable', async () => {

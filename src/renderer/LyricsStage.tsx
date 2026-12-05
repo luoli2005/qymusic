@@ -26,7 +26,7 @@ function useLyrics(track: Track) {
     setResult(undefined);
     desktop.getPlatformLyrics({provider, id}).then(data => {
       if (cancelled) return;
-      const lines = data.status === "ready" ? platformLines(data.lrc ?? "", data.translation, data.wordTiming, data.wordTranslation) : [];
+      const lines = data.status === "ready" ? platformLines(data.lrc ?? "", data.translation, data.wordTiming, data.wordTranslation, data.wordFormat) : [];
       const value: Lyrics = { status: lines.length ? "ready" : data.status === "instrumental" ? "instrumental" : "unavailable", lines };
       if (value.status !== "unavailable") {
         if (remoteLyrics.size >= 24) remoteLyrics.delete(remoteLyrics.keys().next().value!);
@@ -39,7 +39,9 @@ function useLyrics(track: Track) {
   const lyrics: Lyrics = local ? { status: "ready", lines: local } : found || result || {
     status: track.origin === "demo" ? "instrumental" : key && window.desktop?.getPlatformLyrics ? "loading" : "unavailable", lines: [],
   };
-  return { ...lyrics, source: local ? "本地 LRC" : provider ? originLabel[provider] + "歌词" : "",
+  const origin = local ? "本地 LRC" : provider ? originLabel[provider] + "歌词" : "";
+  const timing = lyrics.lines.some(line => line.words?.length) ? "逐词" : "逐行";
+  return { ...lyrics, source: origin && lyrics.status === "ready" ? origin + " · " + timing : origin,
     retry: key && window.desktop?.getPlatformLyrics ? () => setAttempt(n => n + 1) : undefined };
 }
 

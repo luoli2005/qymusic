@@ -61,17 +61,23 @@ export function parseLrc(source: string): LyricLine[] {
   return grouped;
 }
 
-function addTranslations(lines: LyricLine[], translation?: string) {
+function addTranslations(lines: LyricLine[], translation?: string, precisionMs = 1) {
   if (!translation) return;
-  const translations = new Map(parseLrc(translation).map(line => [Math.round(line.time * 1000), line.text]));
+  const timestamp = (seconds: number) => Math.floor(Math.round(seconds * 1000) / precisionMs);
+  const translations = new Map<number, string | null>();
+  for (const line of parseLrc(translation)) {
+    const key = timestamp(line.time);
+    translations.set(key, translations.has(key) ? null : line.text);
+  }
   for (const line of lines) {
-    const match = translations.get(Math.round(line.time * 1000));
+    const match = translations.get(timestamp(line.time));
     if (match && match !== line.text) line.translation = match;
   }
 }
 
-// NetEase YRC marks each word with its absolute start and duration in milliseconds.
-function parseNeteaseWords(source: string): LyricLine[] {
+// Both formats use absolute milliseconds. YRC places the clock before a
+// token, while QRC places it after the token (including any word spacing).
+function parseTimedWords(source: string, format: 'yrc' | 'qrc'): LyricLine[] {
   const lines: LyricLine[] = [];
   for (const row of source.split(/\r?\n/)) {
     const header = /^\[(\d{1,8}),(\d{1,8})\]/.exec(row);
@@ -79,12 +85,15 @@ function parseNeteaseWords(source: string): LyricLine[] {
     const start = Number(header[1]);
     const end = start + Number(header[2]);
     const body = row.slice(header[0].length);
-    const tags = [...body.matchAll(/\((\d{1,8}),(\d{1,8}),\d+\)/g)];
-    if (!tags.length || tags[0].index !== 0) continue;
+    const qrc = format === 'qrc';
+    const tags = [...body.matchAll(qrc ? /\((\d{1,8}),(\d{1,8})\)/g : /\((\d{1,8}),(\d{1,8}),\d+\)/g)];
+    const last = tags.at(-1);
+    if (!last || (qrc ? body.slice(last.index + last[0].length).trim() : tags[0].index !== 0)) continue;
     const words = tags.map((tag, i) => ({
       time: Number(tag[1]) / 1000,
       endTime: (Number(tag[1]) + Number(tag[2])) / 1000,
-      text: body.slice(tag.index + tag[0].length, tags[i + 1]?.index),
+      text: qrc ? body.slice(i ? tags[i-1].index + tags[i-1][0].length : 0, tag.index)
+        : body.slice(tag.index + tag[0].length, tags[i + 1]?.index),
     })).filter(word => word.text.length > 0);
     if (!words.length || !words.every((word, i) => word.time >= (i ? words[i-1].time : start / 1000)
       && word.time <= end / 1000 && word.endTime <= end / 1000 + 0.002)) continue;
@@ -96,13 +105,17 @@ function parseNeteaseWords(source: string): LyricLine[] {
 
 const comparableText = (text: string) => text.normalize('NFKC').replace(/[\s\p{P}]+/gu, '').toLowerCase();
 
-export function platformLines(lrc: string, translation?: string, wordTiming?: string, wordTranslation?: string) {
+export function platformLines(lrc: string, translation?: string, wordTiming?: string, wordTranslation?: string, wordFormat: 'qrc' | 'yrc' = 'yrc') {
   const lines = parseLrc(lrc);
   addTranslations(lines, translation);
   if (!wordTiming) return lines;
-  const timed = parseNeteaseWords(wordTiming);
+  const timed = parseTimedWords(wordTiming, wordFormat);
   addTranslations(timed, wordTranslation);
-  if (!lines.length) return timed;
+  if (!lines.length) {
+    // QQ LRC translations use centiseconds, while QRC starts use milliseconds.
+    if (wordFormat === 'qrc') addTranslations(timed, translation, 10);
+    return timed;
+  }
 
   // The two transcripts can contain different credits, timings and cuts. Keep
   // the ordinary text/translation when a nearby word-timed line cannot be identified.

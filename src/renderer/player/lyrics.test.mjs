@@ -25,6 +25,17 @@ test("coincident and empty markers do not create unusable rows", () => {
   assert.deepEqual(lines,[{time:2,text:"First\nSecond"}]);
 });
 
+test("QQ pairs suffix word clocks with the right line, preserves word spaces, translation and rests", () => {
+  const lrc = '[00:01.23]Up we go\n[00:04]Again';
+  const words = '[1236,1500]Up (1236,200)we (1736,300)go(2200,536)\n[4000,100]Again(4000,1000)';
+  const lines = platformLines(lrc, '[00:01.23]出发', words, undefined, 'qrc');
+  assert.deepEqual(lines, [{time:1.236,text:'Up we go',translation:'出发',
+    words:[{time:1.236,endTime:1.436,text:'Up '},{time:1.736,endTime:2.036,text:'we '},{time:2.2,endTime:2.736,text:'go'}]},
+    {time:4,text:'Again'}]);
+  assert.equal(lyricSeekPosition(lines[0].time, 100, 10), 1.336);
+  assert.equal(platformLines('', '[00:01.23]出发', words, undefined, 'qrc')[0].translation, '出发');
+});
+
 test("YRC uses the supplied word boundaries, keeps unmatched LRC and follows the appropriate translation", () => {
   const lrc = "[00:02]First line!\n[00:05]Stage credit\n[00:09]Again";
   const yrc = '[1770,1500](1770,500,0)First (2800,300,0)line\n[9200,600](9200,600,0)Again';
