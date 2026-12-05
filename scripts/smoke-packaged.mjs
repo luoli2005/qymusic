@@ -119,7 +119,18 @@ try {
   await until('overlay pauses the primary player', () => evaluate("navigator.mediaSession.playbackState === 'paused'"));
   await readOverlay("document.querySelector('[aria-label=关闭桌面歌词]').click()");
   await until('closing resets the library button', () => evaluate("document.querySelector('.side-bottom button[aria-pressed]')?.getAttribute('aria-pressed') === 'false'"));
-  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: two recordings, play/pause, resumed progress, system media titles, queue and floating desktop lyrics.`);
+  await click('播放');
+  await until('resumed from floating lyrics', () => evaluate("navigator.mediaSession.playbackState === 'playing'"));
+  await click('歌词与沉浸播放');
+  await send('Emulation.setEmulatedMedia', {features:[{name:'prefers-reduced-motion',value:'no-preference'}]}, sessionId);
+  for (const [label, view] of [['星河粒子','galaxy'], ['封面涟漪','ripple']]) {
+    await click(label);
+    const selector = '.stage[data-view="' + view + '"] .field-status[data-live=true]';
+    await until(label + ' receives media samples', () => evaluate('!!document.querySelector(' + JSON.stringify(selector) + ')'));
+    assert.ok(await evaluate("document.querySelector('.field-backdrop').width > 100"), 'Stage canvas is sized to the window');
+  }
+  await click('返回曲库');
+  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: two recordings, play/pause, resumed progress, system media titles, queue, floating desktop lyrics and two audio-reactive scenes.`);
 } finally {
   app.kill();
   const exited=await Promise.race([stopped.then(()=>true),wait(3000,false,{ref:false})]);

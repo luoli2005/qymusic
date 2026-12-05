@@ -50,6 +50,9 @@ function Results({provider, query, player, library, assign, notify}: {
         <time>{song.duration ? time(song.duration) : '—'}</time>
         <button title={queued ? '已在队列' : '加入队列'} aria-label={(queued ? '已在队列 ' : '加入队列 ') + song.title}
           disabled={queued} onClick={() => { player.enqueue(track); notify('已加入播放队列'); }}><Icon name={queued ? 'check' : 'queue'} size={17}/></button>
+        <button title="下一首播放" aria-label={'下一首播放 ' + song.title}
+          disabled={player.current?.id === track.id || player.nextUpIds[0] === track.id}
+          onClick={() => { player.enqueueNext(track); notify('已设为下一首播放'); }}><Icon name="next" size={16}/></button>
         <button title="加入歌单" aria-label={'加入歌单 ' + song.title} onClick={() => assign(track)}><Icon name="playlist" size={17}/></button>
       </li>;
     })}</ul>
