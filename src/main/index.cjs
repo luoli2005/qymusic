@@ -13,6 +13,7 @@ const { resolveQQAudio } = require('./audio-qq.cjs');
 const { getTrackArtwork } = require('./artwork.cjs');
 const { getPlatformLyrics } = require('./lyrics.cjs');
 const { createQQEngine } = require('./qq-engine.cjs');
+const { restrictAppPermissions } = require('./app-permissions.cjs');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'qyapp', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
@@ -148,7 +149,7 @@ app.whenReady().then(() => {
   library = openLibrary(path.join(app.getPath('userData'), 'library.sqlite'));
   protocol.handle('qyapp', serveApp);
   protocol.handle('qymedia', (request) => serveMedia(request, library));
-  session.defaultSession.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
+  restrictAppPermissions(session.defaultSession, () => mainWindow?.webContents, appOrigin);
   const providerSession = provider => session.fromPartition('persist:qymusic-provider-' + provider);
   const streams = createStreams(provider => (url, options) => providerSession(provider).fetch(url, options), {
     qq:(track,fetchPage) => resolveQQAudio(track,fetchPage,providerSession('qq').cookies),
