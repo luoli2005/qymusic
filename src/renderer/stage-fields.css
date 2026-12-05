@@ -1,4 +1,4 @@
-.shell .stage:is([data-view=galaxy], [data-view=ripple]) {
+.shell .stage:is([data-view=galaxy], [data-view=ripple], [data-view=orbit]) {
   --stage-text: #f9f4ee;
   --stage-muted: #c9c6d7;
   --stage-focus: #ffe4ae;
@@ -6,11 +6,11 @@
   background: var(--stage-bg);
 }
 .shell .stage[data-view=ripple] { --stage-focus: #dcf1d7; --stage-bg: #0a2026; --stage-muted: #bed3d4; }
-.stage:is([data-view=galaxy],[data-view=ripple])::before { content: none; }
-.stage:is([data-view=galaxy],[data-view=ripple]) :is(.stage-top,.stage-player,.lyric-timing) { z-index: 2; position: relative; }
-.stage:is([data-view=galaxy],[data-view=ripple]) .stage-top { background: linear-gradient(#080d1c9e, transparent); }
-.stage:is([data-view=galaxy],[data-view=ripple]) .stage-modes { z-index: 3; background: #0c1522bc; }
-.stage:is([data-view=galaxy],[data-view=ripple]) .visual-stage-caption { text-shadow: 0 2px 8px #020b12; }
+.stage:is([data-view=galaxy],[data-view=ripple], [data-view=orbit])::before { content: none; }
+.stage:is([data-view=galaxy],[data-view=ripple], [data-view=orbit]) :is(.stage-top,.stage-player,.lyric-timing) { z-index: 2; position: relative; }
+.stage:is([data-view=galaxy],[data-view=ripple], [data-view=orbit]) .stage-top { background: linear-gradient(#080d1c9e, transparent); }
+.stage:is([data-view=galaxy],[data-view=ripple], [data-view=orbit]) .stage-modes { z-index: 3; background: #0c1522bc; }
+.stage:is([data-view=galaxy],[data-view=ripple], [data-view=orbit]) .visual-stage-caption { text-shadow: 0 2px 8px #020b12; }
 .field-space { flex: 1; min-height: 0; }
 .field-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 .field-space::after {

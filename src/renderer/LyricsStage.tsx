@@ -9,6 +9,7 @@ import "./lyric-timing.css";
 
 import { useLyrics } from "./useLyrics";
 import { StageModes, SpectrumStage, VinylStage } from "./VisualStage";
+import { OrbitStage } from "./OrbitStage";
 import { FieldStage } from "./stage-fields";
 import { readTrackStage, stageSnapshot, type StageScene } from "../shared/stage";
 import { TrackStagePin } from "./TrackStagePin";
@@ -28,7 +29,7 @@ export function Stage({
   fullscreen: boolean;
   toggleFullscreen?: () => void;
   onViewChange: (mode: Theme["visualStage"]) => void;
-  onSceneSettingsChange: (patch: Partial<Pick<Theme, "sceneDensity" | "sceneIntensity">>) => void;
+  onSceneSettingsChange: (patch: Partial<Omit<StageScene, "visualStage">>) => void;
   desktopLyrics?: ReactNode;
 }) {
   const pinned = readTrackStage(track.stageScene);
@@ -40,7 +41,7 @@ export function Stage({
     if (pinned) saveTrackStage({ ...pinned, visualStage });
     else onViewChange(visualStage);
   }
-  function changeSettings(patch: Partial<Pick<StageScene, 'sceneDensity' | 'sceneIntensity'>>) {
+  function changeSettings(patch: Partial<Omit<StageScene, "visualStage">>) {
     if (pinned) saveTrackStage({ ...pinned, ...patch });
     else onSceneSettingsChange(patch);
   }
@@ -110,7 +111,9 @@ export function Stage({
         <output htmlFor="song-lyric-delay">{delayLabel}</output>
         <button disabled={!delay} onClick={() => saveDelay(0)}>重置</button>
       </div>}
-      {theme.visualStage === "galaxy" || theme.visualStage === "ripple" ?
+      {theme.visualStage === "orbit" ?
+        <OrbitStage key={track.id} track={track} p={p} theme={theme} onSettingsChange={changeSettings}/> :
+        theme.visualStage === "galaxy" || theme.visualStage === "ripple" ?
         <FieldStage key={theme.visualStage} mode={theme.visualStage} track={track} p={p} theme={theme}
           onSettingsChange={changeSettings}/> :
         theme.visualStage === "vinyl" ? <VinylStage track={track}/> :

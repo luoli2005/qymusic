@@ -14,6 +14,7 @@ const modes = [
   ["spectrum", "wave", "实时频谱"],
   ["galaxy", "sparkles", "星河粒子"],
   ["ripple", "ripples", "封面涟漪"],
+  ["orbit", "orbit", "引力声场"],
 ] as const;
 
 export function StageModes({ view, onChange }: {

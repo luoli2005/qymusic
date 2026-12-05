@@ -1,6 +1,6 @@
 import type { TranslationScope } from "../shared/lyrics";
 import type { Track } from "./player";
-import { isVisualStage, type StageScene } from "../shared/stage";
+import { homeCamera, isVisualStage, readCameraSettings, type StageScene } from "../shared/stage";
 import { providerLabels } from "./player/platformTrack";
 const base = import.meta.env.BASE_URL;
 const records = [
@@ -50,6 +50,8 @@ export const defaultTheme: Theme = {
   motion: true,
   stage: "side",
   visualStage: "lyrics",
+  cameraMode: "auto",
+  ...homeCamera,
   sceneDensity: 60,
   sceneIntensity: 65,
   stagePalette: "cover",
@@ -71,6 +73,9 @@ export function readTheme(value: unknown): Theme {
     motion: typeof o.motion === "boolean" ? o.motion : true,
     stage: o.stage === "center" || o.stage === "cinema" ? o.stage : "side",
     visualStage: isVisualStage(o.visualStage) ? o.visualStage : "lyrics",
+    cameraMode: "auto",
+    ...homeCamera,
+    ...readCameraSettings(o),
     sceneDensity: scenePercent(o.sceneDensity, defaultTheme.sceneDensity),
     sceneIntensity: scenePercent(o.sceneIntensity, defaultTheme.sceneIntensity),
     stagePalette: o.stagePalette === "paper" || o.stagePalette === "night" ? o.stagePalette : "cover",
