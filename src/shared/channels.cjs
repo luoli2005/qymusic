@@ -1,6 +1,10 @@
 'use strict';
 
 module.exports = Object.freeze({
+  desktopLyricsOpen: 'lyrics-window:open',
+  desktopLyricsVisible: 'lyrics-window:visible',
+  desktopLyricsFrame: 'lyrics-window:frame',
+  desktopLyricsAction: 'lyrics-window:action',
   musicPickFiles: 'music:pick-files',
   musicSystemInfo: 'music:system-info',
   musicExport: 'music:export',

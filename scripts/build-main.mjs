@@ -4,7 +4,8 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
 await build({
-  entryPoints: { 'main/index': 'src/main/index.cjs', 'preload/index': 'src/preload/index.cjs' },
+  entryPoints: { 'main/index': 'src/main/index.cjs', 'preload/index': 'src/preload/index.cjs',
+    'preload/desktop-lyrics': 'src/preload/desktop-lyrics.cjs' },
   outdir: 'dist',
   outExtension: { '.js': '.cjs' },
   bundle: true,

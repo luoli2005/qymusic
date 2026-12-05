@@ -2,6 +2,18 @@ const channels = require('../shared/channels.cjs');
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('desktop', {
+  setDesktopLyricsOpen: (open) => ipcRenderer.invoke(channels.desktopLyricsOpen, open),
+  publishDesktopLyrics: (frame) => ipcRenderer.send(channels.desktopLyricsFrame, frame),
+  onDesktopLyricsVisible: (callback) => {
+    const listener = (_event, visible) => callback(visible);
+    ipcRenderer.on(channels.desktopLyricsVisible, listener);
+    return () => ipcRenderer.removeListener(channels.desktopLyricsVisible, listener);
+  },
+  onDesktopLyricsAction: (callback) => {
+    const listener = (_event, action) => callback(action);
+    ipcRenderer.on(channels.desktopLyricsAction, listener);
+    return () => ipcRenderer.removeListener(channels.desktopLyricsAction, listener);
+  },
   pickAudioFiles: () => ipcRenderer.invoke(channels.musicPickFiles),
   systemInfo: () => ipcRenderer.invoke(channels.musicSystemInfo),
   exportReport: (report) => ipcRenderer.invoke(channels.musicExport, report),

@@ -14,6 +14,7 @@ const { getTrackArtwork, getArtworkThumbnail } = require('./artwork.cjs');
 const { getPlatformLyrics } = require('./lyrics.cjs');
 const { createQQEngine } = require('./qq-engine.cjs');
 const { restrictAppPermissions } = require('./app-permissions.cjs');
+const { createDesktopLyrics } = require('./desktop-lyrics.cjs');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'qyapp', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
@@ -38,6 +39,7 @@ const rendererRoot = path.join(__dirname, '..', 'renderer');
 let mainWindow;
 let library;
 let qqEngine;
+let desktopLyrics;
 
 function trustedSender(event) {
   const frame = event.senderFrame;
@@ -101,14 +103,16 @@ function createWindow() {
   mainWindow.webContents.on('will-navigate', (event) => event.preventDefault());
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   mainWindow.webContents.on('did-start-navigation', (_event, details) => {
-    if (details.isMainFrame && !details.isSameDocument) qqEngine?.close();
+    if (details.isMainFrame && !details.isSameDocument) { qqEngine?.close(); desktopLyrics?.close(); }
   });
-  mainWindow.webContents.on('render-process-gone', () => qqEngine?.close());
-  mainWindow.on('closed', () => { qqEngine?.close(); mainWindow = null; });
+  mainWindow.webContents.on('render-process-gone', () => { qqEngine?.close(); desktopLyrics?.close(); });
+  mainWindow.on('closed', () => { qqEngine?.close(); desktopLyrics?.close(); mainWindow = null; });
   mainWindow.loadURL(appOrigin + '/index.html');
 }
 
 function installHandlers() {
+  desktopLyrics = createDesktopLyrics({BrowserWindow,screen:require('electron').screen,ipcMain,localIPC,
+    main:()=>mainWindow,trustedSender,profile:app.getPath('userData')});
   localIPC.handle(channels.musicPickFiles, async () => {
     const selection = await dialog.showOpenDialog(mainWindow, {
       title: '选择音乐文件',

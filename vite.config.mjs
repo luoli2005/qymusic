@@ -8,5 +8,6 @@ export default defineConfig({
   publicDir: local('./public'),
   base: './',
   plugins: [react()],
-  build: { outDir: local('./dist/renderer'), emptyOutDir: true },
+  build: { outDir: local('./dist/renderer'), emptyOutDir: true,
+    rolldownOptions: { input: [local('./src/renderer/index.html'),local('./src/renderer/desktop-lyrics.html')] } },
 });

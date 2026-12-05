@@ -1,52 +1,16 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon, ToolButton } from "./icons";
-import { originLabel, time, type Theme } from "./content";
+import { time, type Theme } from "./content";
 import { Cover, type Player } from "./panels";
-import { platformSongId } from "./player/controller";
-import { cinemaLyrics, lyricDelayMs, lyricPositionAt, lyricSeekPosition, maxLyricDelayMs, platformLines, secondsToNextLyric, type LyricLine } from "../shared/lyrics";
+import { cinemaLyrics, lyricDelayMs, lyricPositionAt, lyricSeekPosition, maxLyricDelayMs, secondsToNextLyric } from "../shared/lyrics";
 import { LyricReader, TimedLyricText, useActiveLyric } from "./stage-lyrics";
 import type { Track } from "./player";
 import "./lyric-timing.css";
 
-type Lyrics = { status: "ready" | "instrumental" | "loading" | "unavailable"; lines: LyricLine[] };
-const remoteLyrics = new Map<string, Lyrics>();
-
-function useLyrics(track: Track) {
-  const provider = track.origin === "qq" || track.origin === "netease" ? track.origin : null;
-  const id = provider ? platformSongId(track) : null;
-  const key = provider && id ? provider + ":" + id : null;
-  const local = track.lyrics?.length ? track.lyrics : null;
-  const found = key ? remoteLyrics.get(key) : undefined;
-  const [result, setResult] = useState<Lyrics>();
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const desktop = window.desktop;
-    if (!key || !id || !provider || local || !desktop?.getPlatformLyrics || found) return;
-    let cancelled = false;
-    setResult(undefined);
-    desktop.getPlatformLyrics({provider, id}).then(data => {
-      if (cancelled) return;
-      const lines = data.status === "ready" ? platformLines(data.lrc ?? "", data.translation, data.wordTiming, data.wordTranslation, data.wordFormat) : [];
-      const value: Lyrics = { status: lines.length ? "ready" : data.status === "instrumental" ? "instrumental" : "unavailable", lines };
-      if (value.status !== "unavailable") {
-        if (remoteLyrics.size >= 24) remoteLyrics.delete(remoteLyrics.keys().next().value!);
-        remoteLyrics.set(key, value);
-      }
-      setResult(value);
-    }).catch(() => { if (!cancelled) setResult({ status: "unavailable", lines: [] }); });
-    return () => { cancelled = true; };
-  }, [attempt, found, id, key, local, provider]);
-  const lyrics: Lyrics = local ? { status: "ready", lines: local } : found || result || {
-    status: track.origin === "demo" ? "instrumental" : key && window.desktop?.getPlatformLyrics ? "loading" : "unavailable", lines: [],
-  };
-  const origin = local ? "本地 LRC" : provider ? originLabel[provider] + "歌词" : "";
-  const timing = lyrics.lines.some(line => line.words?.length) ? "逐词" : "逐行";
-  return { ...lyrics, source: origin && lyrics.status === "ready" ? origin + " · " + timing : origin,
-    retry: key && window.desktop?.getPlatformLyrics ? () => setAttempt(n => n + 1) : undefined };
-}
+import { useLyrics } from "./useLyrics";
 
 export function Stage({
-  p, track, theme, close, appearance, toggleTranslation, lyrics, play, seekable, fullscreen, toggleFullscreen,
+  p, track, theme, close, appearance, toggleTranslation, lyrics, play, seekable, fullscreen, toggleFullscreen, desktopLyrics,
 }: {
   p: Player;
   track: Track;
@@ -59,6 +23,7 @@ export function Stage({
   seekable: boolean;
   fullscreen: boolean;
   toggleFullscreen?: () => void;
+  desktopLyrics?: ReactNode;
 }) {
   const { lines, status, source: lyricSource, retry } = useLyrics(track);
   const savedDelay = lyricDelayMs(track.lyricDelayMs);
@@ -97,6 +62,7 @@ export function Stage({
           {status === "ready" && <button onClick={() => setShowTiming(open => !open)} aria-expanded={showTiming}
             aria-controls="song-lyric-timing">歌词校准</button>}
           <button onClick={lyrics}><Icon name="lyrics" size={15}/>导入 LRC</button>
+          {desktopLyrics}
           <button onClick={appearance}><Icon name="settings" size={15}/>外观</button>
           {toggleFullscreen && <button onClick={toggleFullscreen} aria-pressed={fullscreen}>
             <Icon name="expand" size={15}/>{fullscreen ? "退出全屏" : "全屏"}

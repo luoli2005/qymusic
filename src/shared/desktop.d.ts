@@ -1,3 +1,4 @@
+import type { LyricLine } from './lyrics';
 import type { Track } from './media';
 import type { PlatformAudioRequest, PlatformAudioResult, ProviderEvent, QQEngineBridge } from './playback';
 
@@ -47,9 +48,30 @@ interface PlatformRecording {
   tracks?: (Omit<PlatformRecording, 'tracks' | 'kind' | 'title'> & { kind: 'song'; title: string })[];
 }
 
+export interface DesktopLyricsFrame {
+  title: string;
+  artist: string;
+  status: string;
+  line: LyricLine | null;
+  position: number;
+  playing: boolean;
+  motion: boolean;
+  hasTrack: boolean;
+  accent: string;
+}
+export type DesktopLyricsAction = 'toggle' | 'next';
+
 declare global {
   interface Window {
+    lyricWindow?: {
+      onFrame(callback: (frame: DesktopLyricsFrame) => void): () => void;
+      action(value: DesktopLyricsAction | 'show' | 'close'): void;
+    };
     desktop?: {
+      setDesktopLyricsOpen(open: boolean): Promise<boolean>;
+      publishDesktopLyrics(frame: DesktopLyricsFrame): void;
+      onDesktopLyricsVisible(callback: (visible: boolean) => void): () => void;
+      onDesktopLyricsAction(callback: (action: DesktopLyricsAction) => void): () => void;
       systemInfo(): Promise<{ platform: string; version: string }>;
       pickAudioFiles(): Promise<Track[]>;
       exportReport(report: string): Promise<boolean>;

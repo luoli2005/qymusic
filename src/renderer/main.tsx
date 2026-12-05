@@ -26,6 +26,7 @@ import { PlaylistDestination } from "./LibrarySelection";
 import { platformSongId } from "./player/controller";
 import { describeQQQuality, qqQualityLabel } from "./player/quality";
 import { isQQQualityPreference } from "../shared/playback";
+import { DesktopLyricsPublisher } from "./DesktopLyricsPublisher";
 import { Stage } from "./LyricsStage";
 import { parseLrc } from "../shared/lyrics";
 import { AccountLibrary } from "./account/AccountLibrary";
@@ -82,6 +83,20 @@ function App() {
   const [dialog, setDialog] = useState(""),
     [stage, setStage] = useState(false),
     [showQueue, setQueuePanel] = useState(false);
+  const [desktopLyricsOpen, setDesktopLyricsOpen] = useState(false);
+  useEffect(() => {
+    const desktop = window.desktop;
+    if (!desktop?.onDesktopLyricsVisible) return;
+    const stopVisibility = desktop.onDesktopLyricsVisible(setDesktopLyricsOpen);
+    const stopControls = desktop.onDesktopLyricsAction(action => {
+      if (action === "toggle") getPlayer().togglePlayback();
+      else if (action === "next") getPlayer().next();
+    });
+    return () => { stopVisibility(); stopControls(); };
+  }, []);
+  function toggleDesktopLyrics() {
+    void window.desktop?.setDesktopLyricsOpen(!desktopLyricsOpen).catch(() => notify("桌面歌词窗口未能打开"));
+  }
   const [fullscreen, setFullscreen] = useState(false);
   const [rowAction, row] = useState<Track | null>(null),
     [name, setName] = useState(""),
@@ -508,6 +523,9 @@ function App() {
           )}
         </div>
         <div className="side-bottom">
+          {window.desktop?.setDesktopLyricsOpen && <button className="nav" onClick={toggleDesktopLyrics} aria-pressed={desktopLyricsOpen}>
+            <Icon name="lyrics" /><span>桌面歌词</span>
+          </button>}
           <button className="nav" onClick={() => setDialog("verify")}>
             <Icon name="clock" />
             <span>播放记录</span>
@@ -1122,12 +1140,14 @@ function App() {
             )}
         </div>
       )}
+      {desktopLyricsOpen && <DesktopLyricsPublisher player={p} theme={theme} accent={coverAccent ? `rgb(${coverAccent.join(" ")})` : undefined} />}
       {stage && playing && (
         <Stage
           key={playing.id}
           p={p}
           track={p.current || playing}
           theme={theme}
+          desktopLyrics={window.desktop?.setDesktopLyricsOpen && <button onClick={toggleDesktopLyrics} aria-pressed={desktopLyricsOpen}>桌面歌词</button>}
           appearance={() => setDialog("theme")}
           toggleTranslation={() => updateTheme(t => ({ ...t, translatedLyrics: !t.translatedLyrics }))}
           seekable={seekable}
