@@ -1,7 +1,7 @@
 {
   "name": "shipin",
   "productName": "拾频",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "本地优先的桌面音乐播放器",
   "author": "拾频",
   "private": true,
