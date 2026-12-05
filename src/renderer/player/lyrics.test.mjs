@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cinemaLyrics, currentLyric, lyricDelayMs, lyricPositionAt, lyricSeekPosition, parseLrc, platformLines, secondsToNextLyric } from "../../shared/lyrics.ts";
+import { cinemaLyrics, currentLyric, lyricInterlude, lyricDelayMs, lyricPositionAt, lyricSeekPosition, parseLrc, platformLines, secondsToNextLyric } from "../../shared/lyrics.ts";
 import { initialState, restore, serialize } from "./storage.ts";
 
 test("timelines expand repeated timestamps and keep the intro unhighlighted", () => {
@@ -92,4 +92,18 @@ test("each recording retains its own lyric correction across a library reload", 
   assert.equal(lyricDelayMs(state.queue[1].lyricDelayMs), 0);
   assert.equal(lyricDelayMs(Infinity), 0);
   assert.equal(lyricDelayMs(-60000), -5000);
+});
+
+test("interlude markers follow the measured end of the previous word and restart after seeking", () => {
+  const rows = [
+    {time: 3, text: 'A', words: [{time: 4.1, endTime: 4.797, text: 'A'}]},
+    {time: 16.661, text: 'B'},
+  ];
+  assert.equal(lyricInterlude(rows,0,4.796),null);
+  assert.deepEqual(lyricInterlude(rows,0,4.797),{intro:false, seconds:12, progress:0});
+  const atHalf = lyricInterlude(rows,0,10.729);
+  assert.equal(atHalf.seconds,6);
+  assert.ok(Math.abs(atHalf.progress-0.5)<1e-9);
+  assert.equal(lyricInterlude(rows,0,16.661),null);
+  assert.equal(lyricInterlude(rows,0,5).seconds,12);
 });

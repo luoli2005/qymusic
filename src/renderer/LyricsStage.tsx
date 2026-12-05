@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { Icon, ToolButton } from "./icons";
 import { time, type Theme } from "./content";
 import { Cover, type Player } from "./panels";
-import { cinemaLyrics, lyricDelayMs, lyricPositionAt, lyricSeekPosition, maxLyricDelayMs, secondsToNextLyric } from "../shared/lyrics";
-import { LyricReader, TimedLyricText, useActiveLyric } from "./stage-lyrics";
+import { cinemaLyrics, lyricDelayMs, lyricPositionAt, lyricSeekPosition, maxLyricDelayMs, lyricInterlude } from "../shared/lyrics";
+import { Interlude, LyricReader, TimedLyricText, useActiveLyric } from "./stage-lyrics";
 import type { Track } from "./player";
 import "./lyric-timing.css";
 
@@ -37,8 +37,7 @@ export function Stage({
   const playing = p.status === "playing";
   const showLyrics = theme.visualStage === "lyrics";
   const current = useActiveLyric(lines, readPosition, playing);
-  const remaining = secondsToNextLyric(lines, current, readPosition());
-  const source = remaining === null ? lyricSource : lyricSource + " · 距下一句 " + remaining + " 秒";
+  const gap = lyricInterlude(lines, current, readPosition());
   const cinema = theme.stage === "cinema";
   const cue = cinema ? cinemaLyrics(lines, readPosition()) : null;
   const translated = lines.some(line => line.translation);
@@ -104,18 +103,18 @@ export function Stage({
           {status === "ready" && cue ? (
             <div className="cinema-cues" aria-label="影院歌词">
               <div className="cinema-active" aria-current={cue.active ? "true" : undefined}>
-                {cue.active ? <TimedLyricText line={cue.active} readPosition={readPosition} playing={playing}/> : <span className="verse-text">前奏</span>}
-                {theme.translatedLyrics && cue.active?.translation &&
+                {gap ? <Interlude gap={gap}/> : cue.active ? <TimedLyricText line={cue.active} readPosition={readPosition} playing={playing}/> : <span className="verse-text">前奏</span>}
+                {!gap && theme.translatedLyrics && cue.active?.translation &&
                   <small className="verse-translation">{cue.active.translation}</small>}
               </div>
               {cue.next && <button className="cinema-next" disabled={!seekable || nextPosition === null}
                 onClick={() => nextPosition !== null && p.seek(nextPosition)} title={nextPosition === null ? "超出音频时长" : "跳到 " + time(nextPosition)}>
                 {cue.next.text}
               </button>}
-              <div className="lyric-source">{source}</div>
+              <div className="lyric-source">{lyricSource}</div>
             </div>
           ) : status === "ready" ? (
-            <LyricReader lines={lines} current={current} readPosition={readPosition} playing={playing} source={source} theme={theme}
+            <LyricReader lines={lines} current={current} readPosition={readPosition} playing={playing} source={lyricSource} gap={gap} theme={theme}
               delay={delay} duration={duration} onSeek={seekable ? p.seek : undefined}/>
           ) : (
             <div className="verse verse-empty" role="status">
@@ -128,12 +127,11 @@ export function Stage({
       </div>
       }
       {!showLyrics && <div className="visual-stage-caption" aria-label="当前舞台歌词">
-        {status === "ready" && current >= 0 && remaining === null ? <>
+        {gap ? <Interlude gap={gap}/> : status === "ready" && current >= 0 ? <>
           <TimedLyricText line={lines[current]} readPosition={readPosition} playing={playing}/>
           {theme.translatedLyrics && lines[current].translation &&
             <small className="verse-translation">{lines[current].translation}</small>}
-        </> : <small className="visual-lyric-status">{remaining !== null ? "距下一句 " + remaining + " 秒" :
-          status === "ready" ? "前奏" : status === "instrumental" ? "纯音乐" :
+        </> : <small className="visual-lyric-status">{status === "ready" ? "前奏" : status === "instrumental" ? "纯音乐" :
           status === "loading" ? "正在读取歌词" : "暂无同步歌词"}</small>}
       </div>}
       <footer className="stage-player">

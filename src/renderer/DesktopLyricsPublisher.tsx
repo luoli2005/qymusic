@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { currentLyric, lyricDelayMs, lyricPositionAt } from '../shared/lyrics';
+import { currentLyric, lyricInterlude, lyricDelayMs, lyricPositionAt } from '../shared/lyrics';
 import type { Theme } from './content';
 import type { Player } from './panels';
 import { useLyrics } from './useLyrics';
@@ -16,13 +16,15 @@ export function DesktopLyricsPublisher({player, theme, accent}: {player: Player;
     const delay = lyricDelayMs(track?.lyricDelayMs);
     const publish = () => {
       const position = lyricPositionAt(readPosition(), delay);
-      const line = lines[currentLyric(lines, position)];
+      const current = currentLyric(lines, position);
+      const gap = lyricInterlude(lines, current, position);
+      const line = gap ? null : lines[current];
       window.desktop?.publishDesktopLyrics({
         title: track?.title ?? '拾频', artist: track?.artist ?? '',
         status: !track ? '请先播放一首歌' : status === 'ready' ? '前奏' : status === 'loading' ? '正在读取歌词'
           : status === 'instrumental' ? '纯音乐' : '暂无同步歌词',
         line: line ? {...line, translation: theme.translatedLyrics ? line.translation : undefined} : null,
-        playing, motion: theme.motion, position, hasTrack: !!track, accent: color,
+        gap, playing, motion: theme.motion, position, hasTrack: !!track, accent: color,
       });
     };
     publish();

@@ -56,3 +56,13 @@
 .stage .lyric-scroll .now .verse-translation, .stage .cinema-active .verse-translation {
   color: color-mix(in srgb, var(--stage-text) 80%, var(--stage-muted));
 }
+.lyric-interlude {
+  display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: .65em; color: var(--stage-muted); font-size: clamp(13px, 1.3vw, 17px); font-weight: 500;
+  letter-spacing: .015em; font-variant-numeric: tabular-nums;
+}
+.lyric-source .lyric-interlude { margin-inline-start: .9em; font-size: inherit; }
+.interlude-dots { display: inline-flex; align-items: center; gap: .27em; }
+.interlude-dots i { width: .42em; height: .42em; border: 1px solid currentColor; border-radius: 50%; opacity: .55; }
+.interlude-dots i[data-passed=true] { background: currentColor; }
+.interlude-dots i[data-current=true] { background: var(--stage-focus); color: var(--stage-focus); opacity: 1; }

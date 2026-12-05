@@ -1,4 +1,4 @@
-import type { LyricLine } from './lyrics';
+import type { LyricLine, LyricInterlude } from './lyrics';
 import type { Track } from './media';
 import type { PlatformAudioRequest, PlatformAudioResult, ProviderEvent, QQEngineBridge } from './playback';
 
@@ -53,6 +53,7 @@ export interface DesktopLyricsFrame {
   artist: string;
   status: string;
   line: LyricLine | null;
+  gap: LyricInterlude | null;
   position: number;
   playing: boolean;
   motion: boolean;

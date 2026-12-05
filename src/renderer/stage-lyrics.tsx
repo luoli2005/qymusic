@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from "react";
-import { currentLyric, lyricSeekPosition, type LyricLine } from "../shared/lyrics";
+import { currentLyric, lyricSeekPosition, type LyricLine, type LyricInterlude } from "../shared/lyrics";
 import { time, type Theme } from "./content";
 import { Icon } from "./icons";
 import "./stage-lyrics.css";
@@ -57,14 +57,23 @@ export function TimedLyricText({ line, readPosition, playing }: { line: LyricLin
   })}</span>;
 }
 
+export function Interlude({gap}: {gap: LyricInterlude}) {
+  return <span className="lyric-interlude">
+    <span aria-hidden="true" className="interlude-dots">{Array.from({length: 6}, (_, i) =>
+      <i key={i} data-passed={gap.progress * 6 >= i + 1} data-current={Math.floor(gap.progress * 6) === i}/>)}</span>
+    <span>{gap.intro ? '前奏' : '间奏'} · 距下一句 {gap.seconds} 秒</span>
+  </span>;
+}
+
 const scrollKeys = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"]);
 
-export function LyricReader({ lines, current, readPosition, playing, source, theme, delay, duration, onSeek }: {
+export function LyricReader({ lines, current, readPosition, playing, source, gap, theme, delay, duration, onSeek }: {
   lines: LyricLine[];
   current: number;
   readPosition: () => number;
   playing: boolean;
   source: string;
+  gap: LyricInterlude | null;
   theme: Theme;
   delay: number;
   duration: number;
@@ -100,7 +109,7 @@ export function LyricReader({ lines, current, readPosition, playing, source, the
 
   return <>
     <div className="lyric-reading-header">
-      <div className="lyric-source">{source}</div>
+      <div className="lyric-source">{source}{gap && <Interlude gap={gap}/>}</div>
       {!following && <button className="lyric-return" onClick={() => {
         scroller.current?.focus({ preventScroll: true });
         setFollowing(true);

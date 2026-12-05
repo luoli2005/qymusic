@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { DesktopLyricsFrame } from '../shared/desktop';
 import { Icon } from './icons';
-import { TimedLyricText } from './stage-lyrics';
+import { Interlude, TimedLyricText } from './stage-lyrics';
 import './desktop-lyrics.css';
 
 function DesktopLyrics() {
@@ -32,7 +32,7 @@ function DesktopLyrics() {
         </nav>
       </header>
       <div className="caption">
-        {frame?.line ? <TimedLyricText line={frame.line} readPosition={readPosition} playing={frame.playing}/> : <span className="status">{frame?.status || '正在连接播放器'}</span>}
+        {frame?.gap ? <Interlude gap={frame.gap}/> : frame?.line ? <TimedLyricText line={frame.line} readPosition={readPosition} playing={frame.playing}/> : <span className="status">{frame?.status || '正在连接播放器'}</span>}
         {frame?.line?.translation && <small className="verse-translation" dir="auto">{frame.line.translation}</small>}
       </div>
     </section>

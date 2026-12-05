@@ -143,11 +143,17 @@ export function currentLyric(lines: LyricLine[], position: number) {
   return left - 1;
 }
 
-export function secondsToNextLyric(lines: LyricLine[], current: number, position: number): number | null {
+export type LyricInterlude = { intro: boolean; seconds: number; progress: number };
+
+export function lyricInterlude(lines: LyricLine[], current: number, position: number): LyricInterlude | null {
   const next = lines[current + 1];
   const end = current < 0 ? 0 : lines[current]?.words?.at(-1)?.endTime;
   if (end === undefined || !next || next.time - end < 5 || position < end || position >= next.time) return null;
-  return Math.ceil(next.time - position);
+  return { intro: current < 0, seconds: Math.ceil(next.time - position), progress: (position - end) / (next.time - end) };
+}
+
+export function secondsToNextLyric(lines: LyricLine[], current: number, position: number) {
+  return lyricInterlude(lines, current, position)?.seconds ?? null;
 }
 
 export function cinemaLyrics(lines: LyricLine[], position: number) {
