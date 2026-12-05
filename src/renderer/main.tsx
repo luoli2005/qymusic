@@ -255,6 +255,21 @@ function App() {
           : p.providerStatus === "unverified-end"
             ? "播放已结束 · 整曲时长未确认"
             : "");
+  const failedProvider = p.status === "error" && p.error && !p.current?.localFileId &&
+    (provider === "qq" || provider === "netease") ? provider : null;
+  const recoveryOnAccountPage = !!failedProvider && page === failedProvider && !query && !stage;
+  const hasNextTrack = p.queue.length > 1 && (p.order !== "sequence" || p.queue.at(-1)?.id !== currentId);
+  const recoveryActions = failedProvider && (
+    <div className="recovery-actions">
+      <button onClick={p.resume}>重试这首</button>
+      {!recoveryOnAccountPage && <button onClick={() => {
+        close();
+        setStage(false);
+        change(failedProvider);
+      }}>{failedProvider === "qq" ? "管理 QQ 音乐账号" : "管理网易云音乐账号"}</button>}
+      {hasNextTrack && <button onClick={p.next}>跳过这首</button>}
+    </div>
+  );
   useEffect(() => {
     function key(e: KeyboardEvent) {
       const target = e.target as HTMLElement;
@@ -630,11 +645,16 @@ function App() {
             </header>
           )}
           {(page === "qq" || page === "netease") && !query && (
-            <AccountLibrary
-              provider={page}
-              playlists={p.playlists}
-              onOpen={change}
-            />
+            <>
+              {recoveryOnAccountPage && <div className="account-playback-error" role="status">
+                <span>{p.error}</span>{recoveryActions}
+              </div>}
+              <AccountLibrary
+                provider={page}
+                playlists={p.playlists}
+                onOpen={change}
+              />
+            </>
           )}
           {(!isProvider || query || searchRows.length > 0 || selection) && (
             <>
@@ -1070,12 +1090,13 @@ function App() {
           />
         </div>
       </footer>
-      {(statusLine || message) && (
+      {(message || (statusLine && !recoveryOnAccountPage)) && (!failedProvider || (!dialog && !confirm)) && (
         <div
           className={"notice " + (statusLine && !message ? "persistent" : "")}
           role="status"
         >
           {message || statusLine}
+          {!message && recoveryActions}
           {!message &&
             p.providerStatus === "preview" &&
             p.previewConsentRequired && (
@@ -1083,7 +1104,8 @@ function App() {
             )}
           {statusLine &&
             !message &&
-            (p.error ||
+            !failedProvider &&
+            ((p.error && hasNextTrack) ||
               p.providerStatus === "preview" ||
               p.providerStatus === "unverified-end") && (
               <button onClick={p.next}>跳过</button>

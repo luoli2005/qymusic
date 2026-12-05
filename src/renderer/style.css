@@ -987,6 +987,28 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   color: var(--accent);
   margin-left: 8px;
 }
+.recovery-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  margin-top: 5px;
+}
+.recovery-actions button {
+  color: var(--accent);
+  padding: 4px 0;
+  margin: 0;
+  font-size: inherit;
+}
+.account-playback-error {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: .88em;
+}
+.account-playback-error .recovery-actions { justify-content: flex-start; }
 .queuepanel {
   position: absolute;
   right: 13px;

@@ -395,6 +395,34 @@ function directProvider(resolvePlatformAudio) {
 }
 const directFull = { status: 'full', url: 'qystream://track/grant', duration: 40, bitrate: 318900, codec: 'MP3' };
 
+test('on a failed platform track retry preserves the recording and position, and only manual skip advances', async () => {
+  const requests = [];
+  const provider = directProvider(async input => { requests.push(input.id); return directFull; });
+  const { player, view, media } = setup({ provider });
+  const queue = [qqSong, online];
+  player.playTrack(qqSong, queue);
+  await settled();
+  media[0].currentTime = 13;
+  media[0].fire('timeupdate');
+  media[0].fire('error');
+  assert.equal(view().status, 'error');
+  assert.equal(view().current.id, qqSong.id);
+  player.resume();
+  await settled();
+  media[1].fire('canplay');
+  assert.deepEqual(requests, [qqSong.platformId, qqSong.platformId]);
+  assert.equal(media[1].currentTime, 13);
+  media[1].fire('error');
+  player.next();
+  await settled();
+  assert.deepEqual(view().queue.map(t => t.id), queue.map(t => t.id));
+  assert.equal(view().current.id, online.id);
+  const events = player.verification.getSnapshot();
+  assert.equal(events.filter(entry => entry.event === 'failed').length, 2);
+  assert.ok(!events.some(entry => entry.event === 'ended'));
+  assert.equal(events.filter(entry => entry.event === 'request').at(-1).trigger, 'manual-next');
+});
+
 test('QQ quality persists for the next QQ request without restarting playback or changing the active preference', async () => {
   const requests = [];
   const provider = directProvider(async input => {
