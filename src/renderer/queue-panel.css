@@ -1,0 +1,12 @@
+.queue-search { display: flex; align-items: center; gap: 7px; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--bg); color: var(--muted); }
+.queue-search input { flex: 1; min-width: 0; padding: 0; color: var(--text); background: transparent; border: 0; outline: 0; font: inherit; font-size: .85em; }
+.queue-search input::-webkit-search-cancel-button { display: none; }
+.queue-search .tool { width: 18px; height: 18px; }
+.queue-search:focus-within { outline: 2px solid var(--accent); }
+.queue-edit, .queue-confirm { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.queue-edit .textbutton { margin-left: auto; }
+.queue-confirm { padding: 7px 0; border-block: 1px solid var(--line); }
+.queue-confirm span { min-width: 0; flex: 1; font-size: .83em; }
+.queue-confirm .quiet { padding-inline: 8px; }
+.queueitem .tool { flex: 0 0 23px; }
+.queuepanel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

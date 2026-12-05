@@ -52,6 +52,7 @@ export interface PlaylistSource {
 export interface PlayerState {
   library: Track[];
   queue: Track[];
+  nextUpIds: string[];
   current: Track | null;
   favorites: string[];
   playlists: Playlist[];

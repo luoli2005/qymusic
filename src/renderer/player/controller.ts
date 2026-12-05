@@ -1,6 +1,7 @@
 import { getStorage, initialState, orders, restore, serialize, validTime, type PlayerStorage } from './storage.ts';
 import type { PlaybackOrder, PlayerState, Playlist, PlaylistSource, Track, TrackResolver } from '../../shared/media';
 import { getPageBridge, getProviderBridge, type PlatformAudioResult, type ProviderBridge, type ProviderPageBridge, type ProviderEvent, type ProviderSession, type QQEngineBridge } from './provider.ts';
+import { nextRequests, pendingStart, shuffledPending } from './queue.ts';
 import { PlaybackEvidence, type Trigger } from './evidence.ts';
 import { PlaybackVisualization } from './visualization.ts';
 import { QQLyricClock } from './qqClock.ts';
@@ -228,7 +229,8 @@ export class PlayerController {
     const localFile = track.localFileId ? this.state.library.find(t => t.id === track.localFileId && t.origin === 'local') : undefined;
     const recording = localFile ?? track;
     const requestedQQQuality = recording.origin === 'qq' && this.resolvePlatformAudio ? this.state.qqQualityPreference : null;
-    this.update({ ...noOutput, requestedQQQuality, current: track, position, duration: recording.duration ?? 0, status: 'loading', error: null,
+    this.update({ ...noOutput, requestedQQQuality, current: track, nextUpIds: nextRequests(this.state.queue, track.id, this.state.nextUpIds),
+      position, duration: recording.duration ?? 0, status: 'loading', error: null,
       actualOrigin: null, providerStatus: 'none', sourceVerified: false, previewConsentRequired: false, providerControlNotice: null }, true);
     const failed = (e: unknown) => {
       if (this.sourceRequest === request) this.fail(e instanceof Error ? e.message : '无法载入音频。');
@@ -608,7 +610,7 @@ export class PlayerController {
     const list = context ?? (this.state.queue.some(t => t.id === track.id) ? this.state.queue : [...this.state.queue, track]);
     const queue = matchTracks(library, list.some(t => t.id === track.id) ? list : [...list, track]);
     this.resetShuffle();
-    this.update({ library, queue });
+    this.update({ library, queue, nextUpIds: [] });
     this.start(queue.find(t => t.id === track.id)!);
   };
 
@@ -745,7 +747,13 @@ export class PlayerController {
     if (!queue.length) return;
     const index = queue.findIndex(t => t.id === current?.id);
     let target: Track | undefined;
-    if (ended && order === 'repeat-one') target = current ?? queue[0];
+    if (this.state.nextUpIds.length) {
+      target = queue[index + 1];
+      if (order === 'shuffle' && current) {
+        this.shuffleVisited.add(current.id);
+        this.shuffleHistory.push(current.id);
+      }
+    } else if (ended && order === 'repeat-one') target = current ?? queue[0];
     else if (order === 'shuffle') {
       if (current) this.shuffleVisited.add(current.id);
       let choices = queue.filter(t => !this.shuffleVisited.has(t.id));
@@ -790,19 +798,54 @@ export class PlayerController {
     this.update({ library, queue, current: queue.find(t => t.id === this.state.current?.id) ?? null }, true);
   };
 
-  setQueue = (items: Track[]): void => {
+  setQueue = (items: Track[], requested: readonly string[] = this.state.nextUpIds): void => {
     const library = mergeTracks(this.state.library, items);
     const queue = matchTracks(library, items);
     const current = queue.find(t => t.id === this.state.current?.id);
-    this.resetShuffle();
-    if (current) this.update({ library, queue, current }, true);
-    else {
+    if (current) {
+      const ids = new Set(queue.map(t => t.id));
+      this.shuffleHistory = this.shuffleHistory.filter(id => ids.has(id));
+      for (const id of this.shuffleVisited) if (!ids.has(id)) this.shuffleVisited.delete(id);
+      this.update({ library, queue, current, nextUpIds: nextRequests(queue, current.id, requested) }, true);
+    } else {
+      this.resetShuffle();
       this.releaseMedia();
       const first = queue[0] ?? null;
-      this.update({ ...noOutput, library, queue, current: first, duration: first?.duration ?? 0,
+      this.update({ ...noOutput, library, queue, nextUpIds: [], current: first, duration: first?.duration ?? 0,
         position: 0, status: first ? 'paused' : 'idle', error: null, actualOrigin: null, providerStatus: 'none',
         sourceVerified: false, previewConsentRequired: false, providerControlNotice: null }, true);
     }
+  };
+
+  enqueueNext = (track: Track): void => {
+    const { queue, current, nextUpIds } = this.state;
+    if (!track.id || track.id === current?.id || track.id === nextUpIds[0]) return;
+    const items = queue.filter(item => item.id !== track.id);
+    items.splice(pendingStart(items, current?.id), 0, track);
+    this.setQueue(items, [track.id, ...nextUpIds]);
+  };
+
+  movePending = (id: string, direction: -1 | 1): void => {
+    const { queue, current } = this.state;
+    const first = pendingStart(queue, current?.id);
+    const index = queue.findIndex(t => t.id === id);
+    const to = index + direction;
+    if (index < first || to < first || to >= queue.length) return;
+    const items = [...queue];
+    [items[to], items[index]] = [items[index], items[to]];
+    this.setQueue(items);
+  };
+
+  shufflePending = (): void => {
+    const { queue, current } = this.state;
+    const items = shuffledPending(queue, pendingStart(queue, current?.id), this.random);
+    if (items !== queue) this.setQueue(items, []);
+  };
+
+  clearPending = (): void => {
+    const { queue, current } = this.state;
+    const first = pendingStart(queue, current?.id);
+    if (first < queue.length) this.setQueue(queue.slice(0, first));
   };
 
   enqueue = (track: Track): void => { this.setQueue([...this.state.queue, track]); };

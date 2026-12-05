@@ -1,4 +1,5 @@
 import type { Origin, PlaybackOrder, PlayerState, Playlist, Track } from '../../shared/media';
+import { nextRequests } from './queue.ts';
 import { isQQQualityPreference } from '../../shared/playback.ts';
 
 export interface PlayerStorage {
@@ -45,7 +46,7 @@ export function validTime(value: unknown): value is number {
 }
 
 export function initialState(): PlayerState {
-  return { library: [], queue: [], current: null, favorites: [], playlists: [],
+  return { library: [], queue: [], nextUpIds: [], current: null, favorites: [], playlists: [],
     status: 'idle', position: 0, duration: 0, volume: 0.8, order: 'sequence', error: null, storageError: null,
     qqQualityPreference: 'auto', requestedQQQuality: null, rendition: null, nominalBitrate: null,
     actualOrigin: null, playbackMethod: null, bitrate: null, codec: null,
@@ -85,6 +86,7 @@ export function restore(json: string | null): PlayerState {
     }
   }
   return { ...initial, library: [...library.values()], queue, current, playlists,
+    nextUpIds: nextRequests(queue, current?.id, stringIds(data.nextUpIds)),
     favorites: uniqueIds(data.favorites, ids), status: current ? 'paused' : 'idle',
     order: orders.includes(data.order) ? data.order : initial.order,
     qqQualityPreference: isQQQualityPreference(data.qqQualityPreference) ? data.qqQualityPreference : initial.qqQualityPreference,
@@ -99,7 +101,7 @@ export function serialize(s: PlayerState): string {
     const temporary = t.origin === 'qq' || t.origin === 'netease' || t.url?.startsWith('blob:');
     return temporary ? { ...t, url: undefined } : t;
   });
-  return JSON.stringify({ version: 1, library, queue: s.queue.map(t => t.id),
+  return JSON.stringify({ version: 1, library, queue: s.queue.map(t => t.id), nextUpIds: s.nextUpIds,
     currentId: s.current?.id, favorites: s.favorites, playlists: s.playlists,
     position: s.position, order: s.order, volume: s.volume, qqQualityPreference: s.qqQualityPreference });
 }

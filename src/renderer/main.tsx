@@ -34,6 +34,7 @@ import { parseLrc } from "../shared/lyrics";
 import { AccountLibrary } from "./account/AccountLibrary";
 import { readableAccent } from "./player/coverColor";
 import { useCoverColor } from "./useCoverColor";
+import { QueuePanel } from "./QueuePanel";
 
 function readSaved<T>(key: string, fallback: T): T {
   try {
@@ -935,62 +936,7 @@ function App() {
           )}
         </main>
       </div>
-      {showQueue && (
-        <aside className="queuepanel" aria-label="播放队列">
-          <header>
-            <div>
-              <span className="grouptext">正在聆听</span>
-              <h2>
-                播放队列 <small>{p.queue.length}</small>
-              </h2>
-            </div>
-            <ToolButton
-              name="close"
-              label="关闭队列"
-              onClick={() => setQueuePanel(false)}
-            />
-          </header>
-          {p.queue.length ? (
-            p.queue.map((t, i) => (
-              <div
-                className={
-                  "queueitem " + (t.id === p.current?.id ? "selected" : "")
-                }
-                key={t.id}
-              >
-                <button onClick={() => p.playTrack(t, p.queue)}>
-                  <Cover track={t} />
-                  <span>
-                    <strong>{t.title}</strong>
-                    <small>
-                      {t.artist} · {originLabel[t.origin]}
-                    </small>
-                  </span>
-                </button>
-                <ToolButton
-                  name="up"
-                  label={"前移 " + t.title}
-                  disabled={i === 0}
-                  size={14}
-                  onClick={() => {
-                    const q = [...p.queue];
-                    [q[i - 1], q[i]] = [q[i], q[i - 1]];
-                    p.setQueue(q);
-                  }}
-                />
-                <ToolButton
-                  name="close"
-                  label={"从队列移除 " + t.title}
-                  size={14}
-                  onClick={() => p.removeFromQueue(t.id)}
-                />
-              </div>
-            ))
-          ) : (
-            <p className="muted">播放一首歌，或从曲目菜单加入队列。</p>
-          )}
-        </aside>
-      )}
+      {showQueue && <QueuePanel player={p} onClose={() => setQueuePanel(false)}/>}
       <footer className="playerbar">
         <div className="playing-meta">
           <button
@@ -1245,6 +1191,13 @@ function App() {
             >
               <Icon name="heart" />
               {p.favorites.includes(rowAction.id) ? "取消收藏" : "加入我的收藏"}
+            </button>
+            <button disabled={rowAction.id === currentId} onClick={() => {
+              p.enqueueNext(rowAction);
+              notify(currentId ? "已设为下一首" : "已加入待播队列");
+              close();
+            }}>
+              <Icon name="next"/>下一首播放
             </button>
             <button
               onClick={() => {
