@@ -65,6 +65,8 @@ test('official controls verify complete decoded buffers and the same MID at the 
   assert.equal(cmd('play',{}),true);
   s.now=s.position=20;cmd('read');first.end();
   assert.equal(cmd('read').state,'paused');
+  assert.equal(cmd('read').waitingForAudio,true);
+  cmd('pause'); assert.equal(cmd('read').waitingForAudio,false); cmd('play',{});
   const last=chunk(25);s.now=s.position=45;cmd('read');last.end();
   assert.equal(cmd('read').verified,true);
   assert.equal(cmd('read').state,'ended');

@@ -148,16 +148,19 @@ try {
   await until('disabled crossfade',()=>evaluate('!'+crossfade+'.checked'));
   await click('关闭队列');
   await click('桌面歌词');
-  const overlayTarget = await until('independent desktop lyrics window', async () => {
-    const {targetInfos} = await send('Target.getTargets');
-    return targetInfos.find(t => t.type === 'page' && t.url === 'qyapp://app/desktop-lyrics.html');
-  });
-  const overlay = await send('Target.attachToTarget', {targetId: overlayTarget.targetId, flatten: true});
-  const readOverlay = async expression => {
-    const result = await send('Runtime.evaluate', {expression, returnByValue:true, userGesture:true}, overlay.sessionId);
-    assert.ok(!result.exceptionDetails, 'Desktop lyrics action failed');
-    return result.result.value;
-  };
+  async function observeDesktopLyrics() {
+    const target = await until('independent desktop lyrics window', async () => {
+      const {targetInfos} = await send('Target.getTargets');
+      return targetInfos.find(t => t.type === 'page' && t.url === 'qyapp://app/desktop-lyrics.html');
+    });
+    const overlay = await send('Target.attachToTarget', {targetId: target.targetId, flatten: true});
+    return async expression => {
+      const result = await send('Runtime.evaluate', {expression, returnByValue:true, userGesture:true}, overlay.sessionId);
+      assert.ok(!result.exceptionDetails, 'Desktop lyrics action failed');
+      return result.result.value;
+    };
+  }
+  const readOverlay = await observeDesktopLyrics();
   await until('current song in isolated overlay', () => readOverlay("document.querySelector('.track strong')?.textContent === '雨的侧面' && !window.desktop && !!window.lyricWindow"));
   await readOverlay("document.querySelector('[aria-label=暂停]').click()");
   await until('overlay pauses the primary player', () => evaluate("navigator.mediaSession.playbackState === 'paused'"));
@@ -205,6 +208,15 @@ try {
     return css.backgroundImage.includes('rgb(255, 188, 134)') && css.filter.includes('drop-shadow');
   })()`);
   await until('custom colour and glow paint the timed word',()=>paintedWord('.lyric-scroll .word-fill'));
+  await click('桌面歌词','.stage-options');
+  const floatingLyric = await observeDesktopLyrics();
+  await until('floating bilingual lyric receives the same word style',()=>floatingLyric(`(() => {
+    const word=document.querySelector('.word-fill');
+    return word && getComputedStyle(word).getPropertyValue('--lyric-highlight').trim()==='#ffbc86'
+      && getComputedStyle(word).filter.includes('drop-shadow')
+      && document.querySelector('.verse-translation')?.textContent==='Fold a paper boat';
+  })()`));
+  await floatingLyric("document.querySelector('[aria-label=关闭桌面歌词]').click()");
   const translations=()=>evaluate("[...document.querySelectorAll('.lyric-scroll .verse-translation')].map(t=>t.textContent)");
   for (const [option, expected] of [['仅当前句',[lines[0].translation]],['当前和下句',lines.map(line=>line.translation)]]) {
     await click('外观','.stage-options');

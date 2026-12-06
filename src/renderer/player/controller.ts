@@ -27,7 +27,25 @@ interface QQSession {
   preview: boolean;
   rangeUnknown: boolean;
   started: boolean;
+  playingSeek?: { target: number; requestedAt: number; landedAt?: number };
   revisions: { transport: number; volume: number; seek: number };
+}
+
+function isQQSeekRestart(session: QQSession, event: ProviderEvent) {
+  const seek = session.playingSeek;
+  if (!seek) return false;
+  const elapsed = performance.now() - seek.requestedAt;
+  // QQ polls every 300 ms and its Web Audio clock reports whole seconds. The footer
+  // can briefly show pause too, while the decoder restarts at the new position.
+  const maxPauseMs = event.waitingForAudio ? 8000 : 2000;
+  if (event.state === 'paused' && elapsed < maxPauseMs) return true;
+  if (event.state === 'playing' && validTime(event.position) &&
+      event.position >= seek.target - 1.5 && event.position <= seek.target + 1.5 + elapsed / 1000) {
+    if (seek.landedAt !== undefined && event.position > seek.landedAt) session.playingSeek = undefined;
+    else seek.landedAt = event.position;
+  }
+  if (elapsed >= 2000) session.playingSeek = undefined;
+  return false;
 }
 
 function defaultResolver(track: Track): string {
@@ -365,9 +383,14 @@ export class PlayerController {
     if (!session?.ready) return;
     const kind = action === 'play' || action === 'pause' ? 'transport' : action;
     const revision = ++session.revisions[kind];
+    if (action === 'seek') {
+      session.playingSeek = this.wantsPlayback && session.started && validTime(value)
+        ? { target:value, requestedAt:performance.now() } : undefined;
+    }
     const sent = await this.qqEngine!.controlQQEngine({ action, trackId: session.trackId, sessionId: session.sessionId,
       ...(action === 'volume' && { volume: value }), ...(action === 'seek' && { position: value }) }).catch(() => false);
     if (sent || this.qqSession !== session || session.revisions[kind] !== revision) return;
+    if (action === 'seek') session.playingSeek = undefined;
     if (kind === 'transport') {
       this.fail(action === 'play' ? 'QQ 官方播放器未能开始播放这首歌。' : 'QQ 官方播放器未确认暂停，已关闭本次播放。');
     } else {
@@ -404,10 +427,16 @@ export class PlayerController {
     if (!session.preview && (event.preview || (!session.rangeUnknown && shorterThanCatalogue(event.duration, current.duration)))) {
       session.preview = true;
       session.rangeUnknown = false;
+      session.playingSeek = undefined;
       this.wantsPlayback = false;
       this.verification.preview();
       this.update({ ...patch, status: 'paused', providerStatus: 'preview', previewConsentRequired: true, sourceVerified: false });
       void this.qqCommand('pause');
+      return;
+    }
+    if (this.wantsPlayback && isQQSeekRestart(session,event)) {
+      if (validTime(event.position)) this.qqLyricClock.observe(event.position, event.observation === 'web-audio', false);
+      this.update(patch);
       return;
     }
     if (event.state === 'playing') {
@@ -711,6 +740,7 @@ export class PlayerController {
     this.playAttempt++;
     if (this.qqSession) {
       this.qqSession.started = false;
+      this.qqSession.playingSeek = undefined;
       void this.qqCommand('pause');
       this.verification.paused(this.state.position, this.qqSession.rangeUnknown ? undefined : this.state.duration);
       this.update({ status: 'paused' }, true);

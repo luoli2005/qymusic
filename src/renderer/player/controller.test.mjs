@@ -65,6 +65,53 @@ test('the lyric clock waits for confirmed QQ engine positions after a seek', asy
   assert.equal(player.readPlaybackPosition(), 12.1);
 });
 
+test('a playing QQ seek keeps transport intent through decoder restarts until the new clock advances', async t => {
+  let now = 0;
+  t.mock.method(performance,'now',()=>now);
+  const {player,commands,emit,view} = qqPlayer({openQQEngine:async()=>({status:'streaming',duration:98})});
+  player.playTrack({...qqSong,duration:98});
+  await settled();
+  const sample=(at,state,position,extra={})=>{
+    now=at;emit(state,{position,duration:98,observation:'web-audio',...extra});
+  };
+  sample(0,'playing',63); player.seek(16.3);
+  sample(42,'paused',16);
+  assert.equal(view().status,'playing');
+  assert.equal(player.readPlaybackPosition(),16);
+  sample(340,'playing',16); sample(641,'paused',16); sample(950,'playing',17);
+  assert.equal(view().position,17);assert.equal(view().status,'playing');
+  assert.deepEqual(commands.map(c=>c.action),['play','seek']);
+  sample(1250,'paused',17); // Real transport pause after movement was confirmed.
+  assert.equal(view().status,'paused');
+  player.seek(5);
+  sample(1550,'playing',5); sample(1850,'paused',5);
+  assert.equal(view().status,'paused');
+  assert.deepEqual(commands.map(c=>c.action),['play','seek','seek','pause']);
+});
+
+test('explicit pause, track switch and a settled external pause cancel QQ seek recovery', async t => {
+  let now=0;
+  t.mock.method(performance,'now',()=>now);
+  const {player,commands,emit,view,session}=qqPlayer();
+  player.playTrack(qqSong,[qqSong,first]);await settled();
+  emit('playing',{position:30});player.seek(12);player.pause();
+  emit('playing',{position:12});
+  assert.equal(view().status,'paused');
+  assert.equal(commands.at(-1).action,'pause');
+  player.resume();emit('playing',{position:12});player.seek(8);
+  now=6000;emit('paused',{position:8,waitingForAudio:true});
+  assert.equal(view().status,'playing');
+  emit('paused',{position:8}); assert.equal(view().status,'paused');
+  player.resume();emit('playing',{position:8});player.seek(4);
+  now=14000;emit('paused',{position:4,waitingForAudio:true});
+  assert.equal(view().status,'paused'); // Even an apparently active footer cannot mask a permanent stall.
+  player.resume();emit('playing',{position:9});player.seek(2);const previous=session();
+  player.next();await settled();
+  const count=commands.length;
+  emit('playing',{trackId:previous.trackId,sessionId:previous.sessionId,position:2});
+  assert.equal(view().current.id,first.id);assert.equal(commands.length,count);
+});
+
 test('coarse QQ reports drive the long QRC word on the display clock only', async t => {
   let now = 0;
   t.mock.method(performance, 'now', () => now);

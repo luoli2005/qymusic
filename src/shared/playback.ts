@@ -21,6 +21,8 @@ export interface ProviderEvent {
   qualitySnapshot?: boolean;
   message?: string;
   observation?: 'media-element' | 'page-controls' | 'web-audio';
+  /** QQ's controls still indicate playing while Web Audio prepares its next buffer. */
+  waitingForAudio?: boolean;
 }
 
 export interface PlatformAudioRequest {

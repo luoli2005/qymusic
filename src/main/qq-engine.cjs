@@ -177,7 +177,9 @@ function observePlayer(key, id, expected) {
       if (action==='seek') seeked=true;
       return {point:true,x:Math.round(r.left+Math.max(0,Math.min(r.width-1,fraction*r.width))),y:Math.round(r.top+r.height/2)};
     }
-    return {state:(paused() || !elementDuration && !rendering?'paused':'playing'),position:elementDuration?media.currentTime:t.position,
+    const controlsPaused = paused();
+    const waitingForAudio = demandedPlay && controlsPaused === false && !elementDuration && !rendering;
+    return {state:(controlsPaused || !elementDuration && !rendering?'paused':'playing'),waitingForAudio,position:elementDuration?media.currentTime:t.position,
       duration:elementDuration || t.duration,preview,observation:elementDuration?'media-element':'web-audio',rendering};
   }});
 }
@@ -255,6 +257,7 @@ function createQQEngine({BrowserWindow,emit}) {
     emit({sessionId:entry.sessionId,trackId:entry.trackId,state:snapshot?.state || 'unavailable',
       position:snapshot?.position ?? 0,duration:snapshot?.duration ?? 0,preview:entry.status === 'preview',
       observation:snapshot?.observation || 'web-audio',fullVerified:!!ended,qualitySnapshot:true,
+      ...(snapshot?.waitingForAudio && {waitingForAudio:true}),
       ...decoderQuality(entry.players, entry.quality?.snapshot(ended ? snapshot.duration : undefined))});
   }
   async function tick(entry) {

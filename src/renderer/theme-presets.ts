@@ -1,4 +1,5 @@
 import { readTheme, type Theme } from "./content";
+import { lyricStyles } from "../shared/lyricStyles";
 
 export type ThemePreset = { name: string; theme: Theme };
 export type ThemeLibrary = { presets: ThemePreset[]; selected: string };
@@ -10,7 +11,11 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 export function sameTheme(a: Theme, b: Theme) {
-  return (Object.keys(a) as (keyof Theme)[]).every(key => a[key] === b[key]);
+  const firstPool = a.lyricStylePool ?? lyricStyles;
+  const secondPool = b.lyricStylePool ?? lyricStyles;
+  const keys = Object.keys({...a, ...b}) as (keyof Theme)[];
+  return lyricStyles.every(style => firstPool.includes(style) === secondPool.includes(style))
+    && keys.every(key => key === "lyricStylePool" || a[key] === b[key]);
 }
 
 function parsePresets(raw: unknown): ThemePreset[] {
