@@ -111,8 +111,9 @@ export function Stage({
           source={lyricSource} readPosition={readPosition} playing={playing} delay={delay} duration={duration}
           onSeek={seekable ? p.seek : undefined} onSettings={changeSettings} retry={retry}/> :
         theme.visualStage === "lyric-motion" ?
-        <LyricShow track={track} theme={theme} lines={lines} status={status} current={current} gap={gap}
+        <LyricShow track={track} player={p} theme={theme} lines={lines} status={status} current={current} gap={gap}
           source={lyricSource} readPosition={readPosition} playing={playing} delay={delay} duration={duration}
+          onResolution={mindscapeResolution => changeSettings({mindscapeResolution})}
           onSeek={seekable ? p.seek : undefined} onStyle={lyricMotionStyle => changeSettings({lyricMotionStyle, lyricStyleRotation: false})}
           onRotation={pinned ? undefined : onSceneSettingsChange}/> :
         theme.visualStage === "terrain" ? <TerrainStage key={track.id} track={track} p={p} theme={theme} onSettingsChange={changeSettings}/> :

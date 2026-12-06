@@ -5,7 +5,7 @@ import { coverBackground, readStageBackground } from "../shared/stageBackground"
 import { readLyricRotation } from "../shared/lyricStyles";
 import type { TranslationScope } from "../shared/lyrics";
 import type { Track } from "./player";
-import { homeCamera, isLyricMotionStyle, isVisualStage, readCameraSettings, type StageScene } from "../shared/stage";
+import { homeCamera, isLyricMotionStyle, isVisualStage, readCameraSettings, readPerformanceSettings, type StageScene } from "../shared/stage";
 import { providerLabels } from "./player/platformTrack";
 const base = import.meta.env.BASE_URL;
 const records = [
@@ -62,6 +62,7 @@ export const defaultTheme: Theme = {
   visualStage: "lyrics",
   lyricMotionStyle: "fireworks",
   cameraMode: "auto",
+  mindscapeResolution: 1, cinemaCamera: false, cinemaStrength: 1,
   ...homeCamera,
   sceneDensity: 60,
   sceneIntensity: 65,
@@ -93,6 +94,7 @@ export function readTheme(value: unknown): Theme {
     lyricMotionStyle: isLyricMotionStyle(o.lyricMotionStyle) ? o.lyricMotionStyle : "fireworks",
     ...readLyricRotation(o),
     cameraMode: "auto",
+    mindscapeResolution: 1, cinemaCamera: false, cinemaStrength: 1, ...readPerformanceSettings(o),
     ...homeCamera,
     ...readCameraSettings(o),
     sceneDensity: scenePercent(o.sceneDensity, defaultTheme.sceneDensity),

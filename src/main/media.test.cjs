@@ -45,6 +45,10 @@ test('local media grants survive restart and serve only granted audio bytes', as
   assert.equal(head.headers.get('Content-Length'), '10');
   assert.equal(head.headers.get('Content-Type'), 'audio/mpeg');
   assert.equal(await head.text(), '');
+  const firstByte = await read('bytes=0-0');
+  assert.equal(head.headers.get('ETag'), firstByte.headers.get('ETag'));
+  await firstByte.arrayBuffer();
+  assert.ok(head.headers.get('ETag'));
   assert.equal((await read('bytes=123-')).status, 416);
   assert.equal((await read(null, 'GET', 'qymedia://track/secret.txt')).status, 404);
   assert.equal((await read(null, 'POST')).status, 405);

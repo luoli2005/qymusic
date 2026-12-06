@@ -4,9 +4,11 @@ import { originLabel, type Theme } from "./content";
 import { createOrbitDrawing } from "./orbit-drawing";
 import type { Player } from "./panels";
 import { FieldDynamics } from "./player/fieldDynamics";
+import { CinemaCamera } from "./player/cinemaCamera";
+import { useRecordingBeats } from "./player/useRecordingBeats";
 import { advanceOrbit, orbitBy } from "./player/orbitCamera";
 import type { Track } from "./player";
-import { useSignalCanvas, type ScenePainter } from "./useSignalCanvas";
+import { useAudioCanvas, useCanvasMotion, type ScenePainter } from "./useSignalCanvas";
 import "./orbit-stage.css";
 
 const modes: [CameraMode, string][] = [["fixed", "固定"], ["auto", "自动"], ["free", "自由"]];
@@ -26,21 +28,39 @@ export function OrbitStage({track, p, theme, onSettingsChange}: {track: Track; p
   useEffect(() => { save.current = onSettingsChange; }, [onSettingsChange]);
   const drawing = useMemo(() => createOrbitDrawing(track.id), [track.id]);
   const sound = useMemo(() => new FieldDynamics(), [track.id]);
+  const cinema = useMemo(() => new CinemaCamera(), [track.id]);
+  const animated = useCanvasMotion(theme.motion);
+  const cinemaEnabled = theme.cinemaCamera === true;
+  const amount = theme.cinemaStrength ?? 1;
+  const allowed = animated && cinemaEnabled && amount > 0 && p.playbackMethod !== "qq-engine" && p.playbackMethod !== "platform-page";
+  const beatMap = useRecordingBeats(p.playbackTrack, allowed, p.duration || p.playbackTrack?.duration);
+  const running = allowed && p.status === "playing";
+  const readClock = p.readPlaybackPosition;
   const manual = preview ?? savedPose;
   const paint = useCallback<ScenePainter>((ctx, width, height, audio, dt) => {
     if (audio) sound.advance(audio, dt, theme.sceneIntensity);
     if (mode === "fixed") pose.current = homeCamera;
     else if (mode === "free") pose.current = manual;
     else if (audio) pose.current = advanceOrbit(pose.current, sound, dt);
-    drawing(ctx, width, height, pose.current, sound, audio, theme.sceneDensity);
-  }, [manual, drawing, mode, sound, theme.sceneDensity, theme.sceneIntensity]);
-  const {canvas, animated, playing, external, signal} = useSignalCanvas(p, theme.motion, paint);
+    if (!running) cinema.reset();
+    else if (audio || beatMap || dt > 0) cinema.advance(readClock(), audio, beatMap, dt);
+    const actual = cinema.compose(pose.current, amount, !!pointer.current || !!lastInput.current);
+    const info = ctx.canvas.dataset;
+    info.cinemaSource = cinema.source;
+    info.cinemaHits = String(cinema.hits);
+    info.cinemaBeat = cinema.beat === null ? "" : cinema.beat.toFixed(3);
+    info.cinemaPulse = cinema.pulse.toFixed(4);
+    info.cinemaDistance = actual.cameraDistance.toFixed(4);
+    drawing(ctx, width, height, actual, sound, audio, theme.sceneDensity);
+  }, [manual, drawing, mode, sound, theme.sceneDensity, theme.sceneIntensity, running, cinema, readClock, beatMap, amount]);
+  const {canvas, playing, external, signal} = useAudioCanvas(p, animated, paint, running && beatMap !== null);
   const live = animated && playing && !external && signal === "live";
-  const status = !animated ? "动效已关闭" : !playing ? "已暂停" : external || signal === "unavailable" ? "静态画面 · 无音频信号"
+  const status = !animated ? "动效已关闭" : !playing ? "已暂停" : external || signal === "unavailable" ? running && beatMap?.length ? "录音节拍驱动" : "静态画面 · 无音频信号"
     : live ? "实时音频" : "等待读取音频";
 
   function switchMode(next: CameraMode) {
     if (next === mode) return;
+    cinema.reset();
     clearTimeout(lastInput.current); lastInput.current = undefined;
     pointer.current = null; setPreview(null);
     // Enter a first free orbit at the current composition. Reopening it restores the last saved framing.
@@ -83,6 +103,7 @@ export function OrbitStage({track, p, theme, onSettingsChange}: {track: Track; p
   }, []);
 
   function reset() {
+    cinema.reset();
     clearTimeout(lastInput.current); lastInput.current = undefined;
     pose.current = {...homeCamera}; setPreview(null);
     onSettingsChange({...homeCamera});
@@ -127,6 +148,19 @@ export function OrbitStage({track, p, theme, onSettingsChange}: {track: Track; p
         <div className="orbit-choice" role="group" aria-label="镜头模式">
           <span>镜头</span>
           {modes.map(([id, label]) => <button key={id} aria-pressed={mode === id} onClick={() => switchMode(id)}>{label}</button>)}
+        </div>
+        <div className="cinema-controls">
+          <button type="button" aria-pressed={cinemaEnabled} onClick={() => onSettingsChange({cinemaCamera: !cinemaEnabled})}>
+            <span className="cinema-indicator" aria-hidden="true"/>电影镜头
+          </button>
+          {cinemaEnabled && <div className="cinema-tuning">
+            <label>镜头强度 <output>{amount.toFixed(1)}×</output>
+              <input type="range" aria-label="镜头强度" min={0} max={1.8} step={.1} value={amount}
+                onChange={event => onSettingsChange({cinemaStrength: Number(event.target.value)})}/>
+            </label>
+            <small>{!animated ? "已减弱动态" : !amount ? "强度为零" : external ? "当前来源未提供音频采样" : !playing ? "已暂停"
+              : beatMap ? beatMap.length ? "录音节拍图" : "录音未检出鼓点" : live ? "实时低频检测" : status}</small>
+          </div>}
         </div>
         {mode === "free" && <div className="orbit-help" id="orbit-instructions">
           <span>拖动环绕 · 滚轮缩放</span><small>方向键旋转，＋ / － 缩放</small>

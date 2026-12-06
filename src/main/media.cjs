@@ -59,6 +59,10 @@ async function serveMedia(request, library) {
     if (url.hostname === 'track' && !await library.matchesOpenedFile(matched[1],filePath,handle)) return new Response(null,{status:404});
     const { range, options } = mediaRange(request, filePath, info.size, isBackground ? backgroundTypes : audioTypes);
     if (!range) return new Response(null, options);
+    if (!isBackground) {
+      options.headers.ETag = '"' + [info.size, info.mtimeMs, info.ctimeMs].join('-') + '"';
+      options.headers['Access-Control-Expose-Headers'] = 'ETag';
+    }
     if (request.method === 'HEAD' || info.size === 0) return new Response(null, options);
     const stream = handle.createReadStream({ ...range, autoClose: true, signal: request.signal });
     handle = null;

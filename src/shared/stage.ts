@@ -3,7 +3,7 @@ import { readTerrainSettings, type TerrainSettings } from "./terrain.ts";
 import { readStageBackground, type StageBackground } from "./stageBackground.ts";
 export const visualStages = ['lyrics', 'lyric-motion', 'spatial-lyrics', 'vinyl', 'spectrum', 'galaxy', 'ripple', 'orbit', 'terrain'] as const;
 export type VisualStage = typeof visualStages[number];
-import { isLyricMotionStyle, type LyricMotionStyle, type LyricRotation } from './lyricStyles.ts';
+import { isLyricMotionStyle, isMindscapeResolution, type MindscapeResolution, type LyricMotionStyle, type LyricRotation } from './lyricStyles.ts';
 export { isLyricMotionStyle, type LyricMotionStyle } from './lyricStyles.ts';
 export type CameraMode = 'fixed' | 'auto' | 'free';
 export interface CameraPose {
@@ -36,6 +36,19 @@ export interface StageScene extends Partial<CameraPose>, Partial<StageBackground
   sceneDensity: number;
   sceneIntensity: number;
   lyricMotionStyle?: LyricMotionStyle;
+  mindscapeResolution?: MindscapeResolution;
+  cinemaCamera?: boolean;
+  cinemaStrength?: number;
+}
+
+export function readPerformanceSettings(value: Record<string, unknown> | StageScene) {
+  const { mindscapeResolution, cinemaCamera, cinemaStrength } = value;
+  return {
+    ...(isMindscapeResolution(mindscapeResolution) && {mindscapeResolution}),
+    ...(typeof cinemaCamera === 'boolean' && {cinemaCamera}),
+    ...(typeof cinemaStrength === 'number' && Number.isFinite(cinemaStrength) &&
+      {cinemaStrength: Math.min(1.8, Math.max(0, cinemaStrength))}),
+  };
 }
 
 export function isVisualStage(value: unknown): value is VisualStage {
@@ -44,7 +57,7 @@ export function isVisualStage(value: unknown): value is VisualStage {
 
 export function stageSnapshot(scene: StageScene): StageScene {
   const { visualStage, sceneDensity, sceneIntensity } = scene;
-  return { visualStage, sceneDensity, sceneIntensity, ...readCameraSettings(scene), ...readStageBackground(scene), ...readTerrainSettings(scene),
+  return { visualStage, sceneDensity, sceneIntensity, ...readCameraSettings(scene), ...readPerformanceSettings(scene), ...readStageBackground(scene), ...readTerrainSettings(scene),
     ...((visualStage === 'spatial-lyrics' || Object.keys(spatialDefaults).some(key => Object.hasOwn(scene,key))) && readSpatialLyrics(scene)),
     ...(isLyricMotionStyle(scene.lyricMotionStyle) && {lyricMotionStyle: scene.lyricMotionStyle}) };
 }

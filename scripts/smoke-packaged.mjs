@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { checkCollectionViews } from './smoke-collection-views.mjs';
+import { checkPerformanceScenes } from './smoke-performance-scenes.mjs';
 
 const {version} = JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
 const out = resolve('out',`拾频-${process.platform}-${process.arch}`);
@@ -284,6 +285,7 @@ try {
       "document.querySelector('.type-composition')?.textContent==='折一只纸船' && !!document.querySelector('.type-singing') && !!document.querySelector('.lyshow-current .verse-translation')"));
     assert.ok(await paintedWord('.type-singing'), 'Typeset lyrics should use the selected word colour and glow');
   }
+  await checkPerformanceScenes({click,evaluate,until,emulateMotion:value=>send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value}]},sessionId)});
   await click('空间歌词');
   const spatial = 'document.querySelector(".spatial-stage")';
   await until('spatial bilingual current cue',()=>evaluate(spatial+"?.querySelector('[aria-current=true] .verse-translation')?.textContent==='Fold a paper boat'"));

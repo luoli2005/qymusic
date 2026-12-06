@@ -4,7 +4,13 @@ export const lyricStyleLabels = {
   dialogue: '对话',
   tilt: '斜体海报',
   steps: '云阶',
+  mindscape: '心象',
 } as const;
+export const mindscapeResolutions = [0.5, 0.75, 1, 1.5, 2] as const;
+export type MindscapeResolution = typeof mindscapeResolutions[number];
+export function isMindscapeResolution(value: unknown): value is MindscapeResolution {
+  return mindscapeResolutions.some(resolution => resolution === value);
+}
 export type LyricMotionStyle = keyof typeof lyricStyleLabels;
 export const lyricStyles = Object.keys(lyricStyleLabels) as LyricMotionStyle[];
 

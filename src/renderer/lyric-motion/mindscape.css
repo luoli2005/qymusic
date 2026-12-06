@@ -1,0 +1,79 @@
+.shell .stage:has(.lyshow[data-style=mindscape]) {
+  --stage-text: #f4eef9; --stage-focus: #ded1ff; --stage-muted: #c8c3d4;
+  background: radial-gradient(ellipse at 20% 26%, #383b60 0%, transparent 55%),
+    radial-gradient(ellipse at 88% 74%, #483c4d 0%, transparent 55%), #191c2b;
+}
+.stage.palette-cover:has(.lyshow[data-style=mindscape]):not(:has(> .stage-background-layer))::before {
+  content: ""; opacity: .13; filter: blur(38px) saturate(.7);
+}
+.lyshow[data-style=mindscape] { container-type: inline-size; border-color: #ddd4f229; }
+.lyshow[data-style=mindscape] .lyshow-tools { align-items: center; }
+.lyshow[data-style=mindscape] .lyshow-style-tools { flex-wrap: wrap; justify-content: flex-end; }
+.mindscape-resolution {
+  display: inline-flex; align-items: center; gap: .3em; font: 12px/1.3 system-ui, sans-serif;
+  color: var(--stage-muted); white-space: nowrap;
+}
+.mindscape-resolution select {
+  border: 1px solid #bcb5ca5e; border-radius: 7px; background: #282735; color: #f1edf9;
+  padding: 3px; font: inherit; cursor: pointer;
+}
+.mindscape-resolution select:focus-visible { outline: 2px solid var(--stage-focus); outline-offset: 2px; }
+.mindscape-field { position: relative; isolation: isolate; flex: 1 1 0; min-height: 0; overflow: hidden; }
+.mindscape-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
+.mindscape-field :is(.mindscape-word,.mindscape-metric) {
+  font-family: var(--lyric-font-family, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif);
+  font-weight: var(--lyric-weight, 650); letter-spacing: var(--lyric-tracking, -.035em);
+  line-height: var(--lyric-leading, 1.1);
+}
+.mindscape-metric {
+  position: absolute; width: max-content; height: auto; white-space: pre; pointer-events: none; visibility: hidden;
+  font-size: 100px;
+}
+.mindscape-words { position: absolute; inset: 0; }
+.mindscape-words[data-layout=placed] .mindscape-word {
+  position: absolute; display: block; width: max-content; white-space: pre; transform-origin: center; will-change: transform;
+}
+.mindscape-ink { color: var(--lyric-base, var(--stage-text)); }
+.mindscape-word[data-phase=active] { z-index: 1; }
+.mindscape-word[data-phase=active] .mindscape-ink { color: var(--lyric-highlight, var(--stage-focus)); }
+@media (forced-colors: none) {
+  .mindscape-word[data-phase=active] .mindscape-ink {
+    color: transparent; background: linear-gradient(to right, var(--lyric-highlight, var(--stage-focus)) var(--word-fill), var(--lyric-base, var(--stage-text)) var(--word-fill));
+    background-clip: text; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  }
+  .mindscape-word[data-phase=active] .mindscape-ink:dir(rtl) {
+    background-image: linear-gradient(to left, var(--lyric-highlight, var(--stage-focus)) var(--word-fill), var(--lyric-base, var(--stage-text)) var(--word-fill));
+  }
+  [data-lyric-glow=true] .mindscape-word[data-phase=active] .mindscape-ink {
+    filter: drop-shadow(0 0 .16em var(--lyric-glow-color, var(--lyric-highlight, #d2c1fa)));
+  }
+}
+.mindscape-plain, .mindscape-quiet, .mindscape-words[data-layout=flow] {
+  position: absolute; inset: 0; align-content: safe center; text-align: center; overflow-y: auto; scrollbar-width: thin;
+  padding: 8px 4%; overflow-wrap: anywhere;
+}
+.mindscape-plain { font: 650 clamp(24px, 6cqw, 82px)/1.12 "Helvetica Neue", "PingFang SC", sans-serif; color: var(--stage-text); }
+.mindscape-quiet { color: var(--stage-muted); font-size: clamp(18px, 3cqw, 34px); }
+.mindscape-words[data-layout=flow] {
+  font-size: calc(clamp(19px, 3cqw, 43px) * var(--lyric-scale, 1)); line-height: var(--lyric-leading, 1.3); white-space: pre-wrap;
+}
+.mindscape-subtitles {
+  flex: 0 1 auto; min-height: 0; max-height: 30%; overflow-y: auto; scrollbar-width: thin;
+  display: grid; justify-items: center; text-align: center; gap: 5px; padding: 0 4% clamp(6px, 1.7vh, 19px);
+}
+.mindscape-subtitles:empty { display: none; }
+.lyshow .mindscape-subtitles > .verse-translation {
+  margin: 0; color: var(--lyric-translation, var(--stage-text)); font-size: clamp(15px, 2.4cqw, 32px); overflow-wrap: anywhere;
+}
+.mindscape-subtitles .lyshow-next { color: var(--stage-muted); font-size: clamp(12px, 1.6cqw, 21px); overflow-wrap: anywhere; }
+.mindscape-subtitles .lyshow-next .verse-translation { margin: .1em 0 0; }
+.stage:has(> .stage-background-layer) .mindscape-canvas { opacity: .7; }
+@container (max-width: 700px) {
+  .lyshow[data-style=mindscape] .lyshow-choices button { padding-inline: 7px; }
+  .lyshow[data-style=mindscape] .lyshow-name { flex: 1 1 106px; }
+  .lyshow[data-style=mindscape] .lyshow-tools { flex-wrap: wrap; }
+}
+@media (forced-colors: active) {
+  .mindscape-canvas { visibility: hidden; }
+  .mindscape-word[data-phase=active] { outline: 1px solid Highlight; }
+}
