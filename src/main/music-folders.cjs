@@ -101,15 +101,16 @@ function createMusicFolders(db, audioTypes) {
     return entries;
   }
 
-  function followManualRenames(files) {
+  function followManualRenames(files, contentMoves) {
     const detected=new Map(files.filter(f=>f.identity).map(f=>[f.identity,f.path]));
-    const manual=db.prepare('SELECT s.id,s.path,i.identity FROM selected_files s JOIN manual_file_identity i ON s.id=i.media').all();
+    const manual=db.prepare('SELECT s.id,s.path,i.identity FROM selected_files s LEFT JOIN manual_file_identity i ON s.id=i.media').all();
     const owners=new Map(manual.map(f=>[f.path,f.id]));
     const moves=new Map();
     for (const old of manual) {
-      const dest=detected.get(old.identity);
+      const movedByContent = contentMoves.get(old.id);
+      const dest=movedByContent || detected.get(old.identity);
       if (!dest || dest === old.path) continue;
-      try { if (identity(fs.statSync(old.path,{bigint:true})) === old.identity) continue; }
+      try { if (!movedByContent && identity(fs.statSync(old.path,{bigint:true})) === old.identity) continue; }
       catch { /* The old path is gone. */ }
       moves.set(old.id,dest);
     }
@@ -142,7 +143,7 @@ function createMusicFolders(db, audioTypes) {
       const cached = db.prepare('SELECT * FROM folder_media WHERE last_path=? AND stamp=? AND identity=?');
       for (const file of files) {
         signal?.throwIfAborted();
-        const old = cached.get(file.path,file.stamp,file.identity);
+        const old = file.identity && cached.get(file.path,file.stamp,file.identity);
         if (old) { file.digest=old.digest; file.metadata=JSON.parse(old.metadata); }
         else await readRecording(file,signal);
       }
@@ -163,9 +164,23 @@ function createMusicFolders(db, audioTypes) {
     const upsert=db.prepare(`INSERT INTO folder_media(id,identity,stamp,digest,last_path,metadata) VALUES(?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET identity=excluded.identity,stamp=excluded.stamp,digest=excluded.digest,last_path=excluded.last_path,metadata=excluded.metadata`);
     const link=db.prepare('INSERT INTO folder_links(root,path,media) VALUES(?,?,?)');
-    const prior = new Map(db.prepare('SELECT path,media FROM folder_links WHERE root=?').all(id).map(l=>[l.path,l.media]));
+    const priorFiles = db.prepare('SELECT l.path,l.media,m.digest FROM folder_links l JOIN folder_media m ON m.id=l.media WHERE root=?').all(id);
+    const prior = new Map(priorFiles.map(l=>[l.path,l.media]));
+    // Decide unambiguous recording moves against both complete snapshots, before a write
+    // to an occupied name can discard its old identity (e.g. NTFS rename/replacement).
+    const uniqueOld = new Map();
+    for (const old of priorFiles) uniqueOld.set(old.digest, uniqueOld.has(old.digest) ? null : old);
+    const atPath = new Map(files.map(file => [file.path,file]));
+    const contentMoves = new Map();
+    for (const file of files) {
+      const old = uniqueOld.get(file.digest);
+      if (!old || old.path === file.path || counts.get(file.digest) !== 1) continue;
+      if (!atPath.has(old.path) && fs.existsSync(old.path)) continue;
+      file.movedId = old.media;
+      contentMoves.set(old.media,file.path);
+    }
     transaction(() => {
-      followManualRenames(files);
+      followManualRenames(files,contentMoves);
       db.prepare('DELETE FROM folder_links WHERE root=?').run(id);
       const used=new Set();
       for (const file of files) {
@@ -182,7 +197,8 @@ function createMusicFolders(db, audioTypes) {
           return prior.get(file.path) === m.id && !!old.duration && Math.abs(old.duration-file.metadata.duration)<.02
             && old.title === file.metadata.title && old.artist === file.metadata.artist;
         });
-        let key = sameFile?.id || moved?.id || named?.id || previous?.id;
+        let key = file.movedId || [sameFile?.id,moved?.id,named?.id,previous?.id]
+          .find(candidate => candidate && !used.has(candidate) && !contentMoves.has(candidate));
         if (!key && counts.get(file.digest) === 1) {
           const matches=byDigest.all(file.digest).filter(m => !used.has(m.id) && !fs.existsSync(m.last_path));
           if (matches.length === 1) key=matches[0].id;

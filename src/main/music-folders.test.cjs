@@ -93,3 +93,33 @@ test('two independently selected recordings can swap names and retain both expli
   assert.deepEqual(new Map(lib.folders.snapshot().tracks.map(t=>[t.title,t.id])),new Map([['A',ma.id],['B',mb.id]]));
   lib.folders.remove(id);assert.equal(path.basename(lib.resolveFile(ma.id.slice(6))),'b.wav');assert.equal(path.basename(lib.resolveFile(mb.id.slice(6))),'a.wav');
 });
+
+test('a volume that replaces both filesystem identities during a name swap keeps each recording and its file grant', async t => {
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'shipin-folder-replace-'));
+  const root = path.join(temp, 'Music');
+  await fs.mkdir(root);
+  const first = path.join(root, 'first.wav'), second = path.join(root, 'second.wav');
+  await fs.writeFile(first, wav('First'));
+  await fs.writeFile(second, wav('Second'));
+  const lib = openLibrary(path.join(temp, 'db'));
+  t.after(async () => { lib.close(); await fs.rm(temp, {recursive:true, force:true}); });
+  const firstId = lib.grant(first).id, secondId = lib.grant(second).id;
+  await lib.folders.add(root);
+  const rootId = lib.folders.snapshot().folders[0].id;
+
+  // Allocate new files before unlinking the originals so no file index can be reused.
+  const copy1 = path.join(root, 'copy1'), copy2 = path.join(root, 'copy2');
+  await fs.copyFile(first, copy1);
+  await fs.copyFile(second, copy2);
+  await fs.unlink(first);
+  await fs.unlink(second);
+  await fs.rename(copy1, second);
+  await fs.rename(copy2, first);
+  await lib.folders.scan(rootId);
+  const recordings = new Map(lib.folders.snapshot().tracks.map(t => [t.title, t.id]));
+  assert.equal(recordings.get('First'), firstId);
+  assert.equal(recordings.get('Second'), secondId);
+  lib.folders.remove(rootId);
+  assert.equal(path.basename(lib.resolveFile(firstId.slice(6))), 'second.wav');
+  assert.equal(path.basename(lib.resolveFile(secondId.slice(6))), 'first.wav');
+});

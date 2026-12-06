@@ -9,12 +9,17 @@ const { registerPlaylistFiles } = require('./playlist-file-io.cjs');
 
 test('native file handlers round trip through two SQLite libraries without granting paths or sharing device-local IDs', async t => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(),'shipin-playlist-'));
-  t.after(()=>fs.rm(temp,{recursive:true, force:true}));
+  const libraries = [];
+  t.after(async () => {
+    for (const library of libraries) library.close();
+    await fs.rm(temp, {recursive:true, force:true});
+  });
   const song = { id:'qq:abc', platformId:'abc', title:'新录音', artist:'原创',origin:'qq' };
   async function instance(which) {
     const dir = path.join(temp,which);
     await fs.mkdir(dir);
-    const lib = openLibrary(path.join(dir,'library.sqlite')); t.after(()=>lib.close());
+    const lib = openLibrary(path.join(dir,'library.sqlite'));
+    libraries.push(lib);
     const file = path.join(dir,'原创.mp3'); await fs.writeFile(file,'local sample');
     const local = {...lib.grant(file),duration:93};
     const songs = which === 'a' ? [song,local] : [local];
