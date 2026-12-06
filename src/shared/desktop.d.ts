@@ -80,6 +80,8 @@ export interface DesktopLyricsFrame {
   motion: boolean;
   hasTrack: boolean;
   accent: string;
+  lyricHighlight: string | null;
+  lyricGlow: boolean;
 }
 export interface DesktopLyricsOptions { opacity: number; clickThrough: boolean; }
 export type DesktopLyricsAction = 'toggle' | 'next' | 'settings';
@@ -104,6 +106,7 @@ declare global {
       pickStageBackground(): Promise<string | null>;
       musicFolders(input: FolderAction): Promise<FolderSnapshot>;
       pickAudioFiles(): Promise<Track[]>;
+      readLocalReplayGain(id: string): Promise<NonNullable<Track['replayGain']> | null>;
       openPlaylistFile(): Promise<PlaylistFilePreview | null>;
       savePlaylistFile(input: {id: string; format: 'json' | 'm3u' | 'm3u8'}): Promise<{exported: number; skipped: number} | null>;
       exportReport(report: string): Promise<boolean>;

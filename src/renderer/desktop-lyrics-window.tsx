@@ -23,7 +23,8 @@ function DesktopLyrics() {
   }, [sample]);
   const action = (value: 'close' | 'show' | 'toggle' | 'next' | 'settings') => window.lyricWindow?.action(value);
   return <main className={frame?.motion ? 'motion' : 'still'} style={{'--tint':frame?.accent} as CSSProperties}>
-    <section className="stage overlay-card" aria-label="桌面歌词">
+    <section className="stage overlay-card" aria-label="桌面歌词" data-lyric-glow={frame?.lyricGlow}
+      style={{'--lyric-highlight': frame?.lyricHighlight ?? undefined} as CSSProperties}>
       <header>
         <span className="track" title={[frame?.title, frame?.artist].filter(Boolean).join(' · ')}><Icon name="wave" size={15}/><strong>{frame?.title || '拾频'}</strong><span>{frame?.artist}</span></span>
         {!clickThrough && <nav aria-label="桌面歌词控制">

@@ -6,7 +6,6 @@ const { pathToFileURL } = require('node:url');
 const { audioTypes, backgroundTypes, openLibrary } = require('./storage.cjs');
 const { serveMedia, serveBundledAudio } = require('./media.cjs');
 const { registerFolderHandlers } = require('./folder-handlers.cjs');
-const { readTrackTags } = require('./metadata.cjs');
 const { registerProviderHandlers } = require('./providers.cjs');
 const { registerLibraryHandlers } = require('./sync-library.cjs');
 const { createStreams } = require('./streams.cjs');
@@ -147,11 +146,12 @@ function installHandlers() {
     if (selection.canceled) return [];
     const tracks = [];
     for (const filePath of selection.filePaths) {
-      const track = library.grant(filePath);
-      if (track) tracks.push(await readTrackTags(track, filePath));
+      const track = await library.readPickedTrack(filePath);
+      if (track) tracks.push(track);
     }
     return tracks;
   });
+  localIPC.handle(channels.musicReplayGain, (_event, id) => library.readLocalReplayGain(id));
   localIPC.handle(channels.musicSystemInfo, () => ({ platform: process.platform, version: app.getVersion() }));
   localIPC.handle(channels.musicExport, async (_event, report) => {
     if (typeof report !== 'string' || Buffer.byteLength(report) > 16 * 1024 * 1024) {

@@ -4,6 +4,7 @@ type CapturableAudio = HTMLAudioElement & { captureStream?: () => MediaStream };
 export class PlaybackVisualization {
   private enabled = false;
   private media: CapturableAudio | null = null;
+  private graphSource?: AudioNode;
   private stream: MediaStream | null = null;
   private track: MediaStreamTrack | null = null;
   private context: AudioContext | null = null;
@@ -11,10 +12,11 @@ export class PlaybackVisualization {
   private analyser: AnalyserNode | null = null;
   private frame: VisualFrame | null = null;
 
-  setMedia(media: HTMLAudioElement | null) {
-    if (media === this.media) return;
+  setMedia(media: HTMLAudioElement | null, graphSource?: AudioNode) {
+    if (media === this.media && graphSource === this.graphSource) return;
     this.release();
     this.media = media;
+    this.graphSource = graphSource;
     this.attach();
   }
 
@@ -26,8 +28,15 @@ export class PlaybackVisualization {
   }
 
   private attach() {
-    if (!this.enabled || !this.media?.captureStream || typeof AudioContext === "undefined") return;
+    if (!this.enabled || !this.media || typeof AudioContext === "undefined") return;
     try {
+      if (this.graphSource) {
+        const context = this.graphSource.context as AudioContext;
+        this.context = context;
+        this.graphSource.connect(this.makeAnalyser(context));
+        return;
+      }
+      if (!this.media.captureStream) return;
       // Observe a separate stream from the playing element. Its existing speaker route stays connected.
       this.stream = this.media.captureStream();
       this.stream.addEventListener("addtrack", this.connect);
@@ -44,12 +53,9 @@ export class PlaybackVisualization {
     try {
       this.track = track;
       const context = this.context = new AudioContext();
-      const analyser = this.analyser = context.createAnalyser();
-      analyser.fftSize = 1024;
-      analyser.smoothingTimeConstant = 0.72;
+      const analyser = this.makeAnalyser(context);
       this.source = context.createMediaStreamSource(stream);
       this.source.connect(analyser);
-      this.frame = { sampleRate: context.sampleRate, spectrum: new Uint8Array(analyser.frequencyBinCount), waveform: new Uint8Array(analyser.fftSize) };
       if (context.state === "suspended") void context.resume().catch(() => {
         if (this.context === context) this.release();
       });
@@ -58,10 +64,18 @@ export class PlaybackVisualization {
     }
   };
 
+  private makeAnalyser(context: AudioContext) {
+    const analyser = this.analyser = context.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.72;
+    this.frame = { sampleRate: context.sampleRate, spectrum: new Uint8Array(analyser.frequencyBinCount), waveform: new Uint8Array(analyser.fftSize) };
+    return analyser;
+  }
+
   read(): VisualFrame | null {
     const { media, context, analyser, track, frame } = this;
     if (!analyser || !frame || !media || media.paused || media.ended || context?.state !== "running") return null;
-    if (!track || track.readyState !== "live" || !track.enabled || track.muted) return null;
+    if (!this.graphSource && (!track || track.readyState !== "live" || !track.enabled || track.muted)) return null;
     analyser.getByteFrequencyData(frame.spectrum);
     analyser.getByteTimeDomainData(frame.waveform);
     return frame;
@@ -70,9 +84,13 @@ export class PlaybackVisualization {
   private release() {
     this.stream?.removeEventListener("addtrack", this.connect);
     this.source?.disconnect();
+    if (this.graphSource && this.analyser) {
+      // The output route may already have been released by a failed audio device.
+      try { this.graphSource.disconnect(this.analyser); } catch { /* Already detached. */ }
+    }
     this.analyser?.disconnect();
     this.stream?.getTracks().forEach(track => track.stop());
-    if (this.context && this.context.state !== "closed") void this.context.close().catch(() => {});
+    if (!this.graphSource && this.context && this.context.state !== "closed") void this.context.close().catch(() => {});
     this.stream = null;
     this.track = null;
     this.context = null;

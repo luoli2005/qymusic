@@ -29,9 +29,10 @@
   border-radius: .3rem;
 }
 .stage .word-current {
+  color: var(--lyric-highlight, inherit);
   text-decoration: underline;
   text-decoration-thickness: .07em;
-  text-decoration-color: color-mix(in srgb, var(--stage-focus) 70%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--lyric-highlight, var(--stage-focus)) 70%, transparent);
   text-underline-offset: .15em;
   text-decoration-skip-ink: auto;
 }
@@ -41,13 +42,23 @@
     position: relative;
     top: var(--word-lift, 0);
     background-image: linear-gradient(var(--word-direction, to right),
-      var(--stage-focus) var(--word-fill), var(--stage-muted) var(--word-fill));
+      var(--lyric-highlight, var(--stage-focus)) var(--word-fill), var(--stage-muted) var(--word-fill));
     background-clip: text;
     -webkit-background-clip: text;
     color: transparent;
     text-decoration: none;
   }
 }
+@media (forced-colors: none) {
+  .stage[data-lyric-glow=true] :is(.word-current, .type-mark, .type-singing) {
+    filter: drop-shadow(0 0 .1em color-mix(in srgb, var(--lyric-highlight, var(--stage-focus)) 75%, transparent));
+  }
+}
+.lyric-ink-options { display: flex; align-items: center; gap: 10px; }
+.lyric-ink-options :is(button, label) { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px; }
+.lyric-ink-options button { padding: 6px 9px; border-radius: 6px; }
+.lyric-ink-options button[aria-pressed=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.lyric-ink-options input { width: 27px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
 .stage .lyric-scroll .verse-translation {
   color: var(--stage-muted);
   font-size: clamp(.875rem, .58em, 1.2rem);

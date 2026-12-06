@@ -3,7 +3,8 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { createHash, randomUUID } = require('node:crypto');
-const { readTrackTags } = require('./metadata.cjs');
+const { readTrackTags, readReplayGainTags } = require('./metadata.cjs');
+const { gainFileStamp } = require('./replay-gain.cjs');
 
 const identity = stat => stat.ino && stat.birthtimeNs > 0n ? [stat.dev, stat.ino, stat.birthtimeNs].join(':') : '';
 const signature = stat => [stat.size, stat.mtimeNs, stat.ctimeNs].join(':');
@@ -21,17 +22,23 @@ async function readRecording(file, signal) {
     const stat = await handle.stat({bigint:true});
     if (!stat.isFile() || await fs.promises.realpath(file.path) !== file.path ||
         signature(stat) !== file.stamp || identity(stat) !== file.identity) throw Error('扫描期间文件发生变化');
-    const hash = createHash('sha256');
-    for await (const chunk of handle.createReadStream({autoClose:false,start:0,signal})) hash.update(chunk);
+    if (!file.digest) {
+      const hash = createHash('sha256');
+      for await (const chunk of handle.createReadStream({autoClose:false,start:0,signal})) hash.update(chunk);
+      file.digest = hash.digest('hex');
+    }
     const stream = handle.createReadStream({autoClose:false,start:0,signal});
     try {
-      file.metadata = await readTrackTags(filenameTrack('',file.path), file.path, {stream,size:Number(stat.size)});
-      file.digest = hash.digest('hex');
+      const opened = {stream,size:Number(stat.size)};
+      if (file.metadata) {
+        // An unchanged recording from an older index only needs the new ReplayGain fields.
+        file.metadata.replayGain = (await readReplayGainTags(file.path,opened).catch(() => null)) ?? undefined;
+      } else file.metadata = await readTrackTags(filenameTrack('',file.path), file.path, opened);
     } finally { stream.destroy(); }
   } finally { await handle.close(); }
 }
 
-function createMusicFolders(db, audioTypes) {
+function createMusicFolders(db, audioTypes, gains) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS music_folders (id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, excludes TEXT NOT NULL DEFAULT '[]', offline INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS folder_media (id TEXT PRIMARY KEY, identity TEXT NOT NULL, stamp TEXT NOT NULL, digest TEXT NOT NULL, last_path TEXT NOT NULL, metadata TEXT NOT NULL);
@@ -94,7 +101,7 @@ function createMusicFolders(db, audioTypes) {
         } else if (entry.isFile() && audioTypes.has(path.extname(entry.name).slice(1).toLowerCase())) {
           if (await fs.promises.realpath(file) !== file) continue;
           const stat = await fs.promises.stat(file,{bigint:true});
-          entries.push({path:file,identity:identity(stat),stamp:signature(stat)});
+          entries.push({path:file,identity:identity(stat),stamp:signature(stat),gainStamp:gainFileStamp(stat)});
         }
       }
     }
@@ -144,8 +151,13 @@ function createMusicFolders(db, audioTypes) {
       for (const file of files) {
         signal?.throwIfAborted();
         const old = file.identity && cached.get(file.path,file.stamp,file.identity);
-        if (old) { file.digest=old.digest; file.metadata=JSON.parse(old.metadata); }
-        else await readRecording(file,signal);
+        if (old) {
+          file.digest = old.digest;
+          file.metadata = JSON.parse(old.metadata);
+          const known = gains.get(old.id,file.gainStamp);
+          if (known !== undefined) { file.metadata.replayGain = known ?? undefined; continue; }
+        }
+        await readRecording(file,signal);
       }
       signal?.throwIfAborted();
     } catch {
@@ -209,6 +221,7 @@ function createMusicFolders(db, audioTypes) {
         if (moved?.id === key || named?.id === key) rememberManual(key,file.path);
         const track = {...file.metadata, id:'local:'+key, url:'qymedia://track/'+key};
         upsert.run(key,file.identity,file.stamp,file.digest,file.path,JSON.stringify(track));
+        gains.set(key,file.gainStamp,track.replayGain);
         link.run(id,file.path,key);
       }
       db.prepare('UPDATE music_folders SET offline=0,excludes=? WHERE id=?').run(JSON.stringify(rules ?? JSON.parse(root.excludes)),id);

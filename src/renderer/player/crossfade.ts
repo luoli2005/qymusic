@@ -1,3 +1,4 @@
+import type { AudioOutput } from './audioOutput.ts';
 import type { Track } from '../../shared/media';
 import type { PlatformAudioResult, QQQualityPreference } from '../../shared/playback';
 import type { PlaybackEvidence } from './evidence.ts';
@@ -49,8 +50,11 @@ export class Crossfade {
   private readonly seconds: () => number;
   private readonly volume: () => number;
 
+  private readonly output: AudioOutput;
+
   constructor(create: () => HTMLAudioElement, source: Crossfade['source'], audit: () => PlaybackEvidence,
-    seconds: () => number, volume: () => number) {
+    seconds: () => number, volume: () => number, output: AudioOutput) {
+    this.output = output;
     this.create = create;
     this.source = source;
     this.audit = audit;
@@ -95,12 +99,13 @@ export class Crossfade {
         if (this.pending === pending) pending.evidence?.sample(media.currentTime, media.duration);
       });
       nativeMediaSource(media, source.url);
+      this.output.register(media, source.url, source.recording, failed);
       const tick = () => {
         if (this.pending !== pending || this.held || outgoing.paused || !Number.isFinite(media.duration) || media.duration <= 0) return;
         if (source.stream && track.duration && track.duration - media.duration > 2) { failed(); return; }
         const remaining = outgoing.duration - outgoing.currentTime;
         const window = Math.min(this.seconds(), outgoing.duration / 2, media.duration / 2);
-        if (media.readyState < 3 || remaining > window) return;
+        if (media.readyState < 3 || remaining > window || this.output.preparing(media)) return;
         if (!pending.playRequested) {
           // A slow decoder may miss the intended start. Use the time actually left.
           if (!pending.span) {
@@ -127,8 +132,8 @@ export class Crossfade {
     if (!p?.media) return false;
     // Linear complementary gains keep the combined requested level bounded.
     const volume = this.volume();
-    p.outgoing.volume = volume * (1 - p.phase);
-    p.media.volume = volume * p.phase;
+    this.output.setLevel(p.outgoing, volume * (1 - p.phase));
+    this.output.setLevel(p.media, volume * p.phase);
     return true;
   }
 
@@ -164,7 +169,7 @@ export class Crossfade {
   private finishRecovery() {
     if (!this.recovery) return;
     clearInterval(this.recovery.timer);
-    this.recovery.media.volume = this.volume();
+    this.output.setLevel(this.recovery.media, this.volume());
     this.recovery = undefined;
   }
 
@@ -182,17 +187,18 @@ export class Crossfade {
     if (p.media) {
       p.evidence?.sample(p.media.currentTime, p.media.duration);
       p.evidence?.interrupt('交叉淡化在曲目切换前取消。');
+      this.output.release(p.media);
       releaseDeck(p.media);
     }
     if (!smooth || p.phase === 0 || p.outgoing.paused) {
-      p.outgoing.volume = this.volume();
+      this.output.setLevel(p.outgoing, this.volume());
       return;
     }
     const start = performance.now();
-    const initial = p.outgoing.volume;
+    const initial = this.output.level(p.outgoing);
     const timer = setInterval(() => {
       const fraction = Math.min(1, (performance.now() - start) / 100);
-      p.outgoing.volume = initial + (this.volume() - initial) * fraction;
+      this.output.setLevel(p.outgoing, initial + (this.volume() - initial) * fraction);
       if (fraction >= 1) this.finishRecovery();
     }, 15);
     this.recovery = { media: p.outgoing, timer };

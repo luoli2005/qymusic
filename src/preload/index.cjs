@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('desktop', {
   pickStageBackground: () => ipcRenderer.invoke(channels.stagePickBackground),
   musicFolders: input => ipcRenderer.invoke(channels.musicFolders,input),
   pickAudioFiles: () => ipcRenderer.invoke(channels.musicPickFiles),
+  readLocalReplayGain: (id) => ipcRenderer.invoke(channels.musicReplayGain, id),
   systemInfo: () => ipcRenderer.invoke(channels.musicSystemInfo),
   openPlaylistFile: () => ipcRenderer.invoke(channels.playlistOpenFile),
   savePlaylistFile: (input) => ipcRenderer.invoke(channels.playlistSaveFile, input),

@@ -14,7 +14,7 @@ export function reconcileFolderTracks(state: PlayerState, available: Track[], mi
     const next = fresh.get(old.id);
     if (next) {
       fresh.delete(old.id);
-      library.push({...old, ...next, album:next.album, duration:next.duration, codec:next.codec, bitrate:next.bitrate,
+      library.push({...old, ...next, album:next.album, duration:next.duration, codec:next.codec, bitrate:next.bitrate, replayGain:next.replayGain,
         ...localLyrics(old,next),
         folderMissing:false, availability:undefined, unavailableReason:undefined});
     } else if (!missing.has(old.id)) library.push(old);

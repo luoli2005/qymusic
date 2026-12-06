@@ -1,0 +1,48 @@
+.modal.wide:has(.audio-effects) { width: min(660px, calc(100vw - 32px)); }
+.audio-effects { display:grid; gap:14px; --fx-ink:var(--accent); font-variant-numeric:tabular-nums; }
+.audio-effects .fx-status { display:flex; align-items:center; gap:7px; font-size:12px; color:var(--muted); }
+.fx-status i { width:7px; height:7px; border:1px solid currentColor; border-radius:50%; }
+.fx-status[data-route=ready] i { background:var(--fx-ink); border-color:var(--fx-ink); }
+.fx-head,.fx-foot,.fx-master,.fx-tabs,.fx-balance label,.fx-tag { display:flex; align-items:center; }
+.fx-head,.fx-tag,.fx-balance label { justify-content:space-between; gap:12px; }
+.fx-master { gap:9px; cursor:pointer; font-weight:650; }
+.modal .fx-master input { position:absolute; width:1px; height:1px; opacity:0; }
+.fx-master > span { width:35px; height:21px; border-radius:12px; border:1px solid var(--line-strong); background:var(--raised); padding:2px; }
+.fx-master > span::after { content:""; display:block; width:15px; height:15px; border-radius:50%; background:var(--muted); }
+.fx-master input:checked + span { background:var(--fx-ink); border-color:var(--fx-ink); }
+.fx-master input:checked + span::after { margin-left:auto; background:var(--panel); }
+.fx-master input:focus-visible + span { outline:2px solid var(--fx-ink); outline-offset:3px; }
+.modal .fx-head select,.modal .fx-balance select { width:auto; min-width:108px; margin:0; }
+.fx-tabs { gap:8px; border-bottom:1px solid var(--line); }
+.fx-tabs button { padding:8px 9px; color:var(--muted); border-bottom:2px solid transparent; }
+.fx-tabs button[aria-selected=true] { color:var(--text); border-color:var(--fx-ink); font-weight:650; }
+.fx-body { min-height:185px; }
+.fx-bank { display:grid; grid-template-columns:23px repeat(10,minmax(0,1fr)); padding:11px 7px 7px 0; gap:2px;
+  background:repeating-linear-gradient(to bottom, transparent 0, transparent 24px, var(--line) 25px, transparent 26px) center/100% 104px no-repeat; }
+.fx-band { display:grid; grid-template-rows:21px 124px 20px; justify-items:center; align-items:center; gap:4px; font-size:11px; }
+.fx-band output { color:var(--text); font-weight:650; }
+.fx-band span,.fx-scale { color:var(--muted); }
+.fx-scale { display:flex; flex-direction:column; justify-content:space-between; text-align:right; padding:26px 3px; font-size:10px; }
+.modal .fx-band input[type=range] { writing-mode:vertical-lr; direction:rtl; appearance:auto; accent-color:var(--fx-ink); background:transparent;
+  border:0; padding:0; margin:0; width:20px; height:120px; cursor:ns-resize; }
+.fx-chain { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px 20px; }
+.fx-effect { display:grid; grid-template-columns:1fr auto; gap:3px 4px; align-items:baseline; font-size:12px; }
+.fx-hz { display:flex; align-items:center; gap:3px; color:var(--muted); font-size:11px; }
+.modal .fx-hz input[type=number] { margin:0; padding:1px 2px; width:50px; font-size:11px; line-height:1.5; }
+.fx-chain output { color:var(--muted); text-align:end; }
+.modal .fx-chain input[type=range] { grid-column:1/-1; appearance:auto; accent-color:var(--fx-ink); border:0; background:transparent; padding:0; margin:4px 0; height:17px; }
+.fx-balance { display:grid; gap:12px; font-size:13px; }
+.fx-balance p { margin:0; }
+.fx-tag { border-top:1px solid var(--line); padding-top:12px; }
+.fx-tag span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fx-tag strong { font-size:12px; flex-shrink:0; }
+.fx-foot { justify-content:flex-end; flex-wrap:wrap; gap:7px; padding-top:10px; border-top:1px solid var(--line); }
+.fx-foot span { margin-right:auto; color:var(--muted); font-size:12px; }
+.fx-foot button { border:1px solid var(--line-strong); border-radius:6px; padding:4px 9px; color:var(--text); font-size:12px; }
+.fx-foot button:hover { background:var(--raised); }
+.sidecontrols .fx-launch { flex-shrink:0; }
+.stage-transport:has(.stage-fx-launch) { position:relative; }
+.stage-fx-launch { position:absolute; inset-inline-start:calc(50% + 75px); color:var(--stage-muted); padding:4px 7px; font-size:12px; }
+.stage-fx-launch:hover { color:var(--stage-text); }
+@media(max-width:930px) { .sidecontrols:has(.fx-launch) { gap:4px; } }
+@media(max-width:460px) { .fx-chain { grid-template-columns:repeat(2,minmax(0,1fr)); } }

@@ -1,3 +1,4 @@
+import type { AudioEffectsSettings, ReplayTags } from './audioEffects';
 import type { LyricLine, LyricDelayPreview } from './lyrics';
 import type { QQQualityPreference, QQRendition } from './playback';
 import type { StageScene } from './stage';
@@ -19,6 +20,7 @@ export interface Track {
   duration?: number;
   bitrate?: number;
   codec?: string;
+  replayGain?: { trackDb?: number; trackPeak?: number; albumDb?: number; albumPeak?: number };
   lyrics?: LyricLine[];
   lyricSource?: 'edited' | 'embedded';
   /** Positive values display this recording's lyrics later, measured in milliseconds. */
@@ -63,6 +65,9 @@ export interface PlayerState {
   position: number;
   duration: number;
   volume: number;
+  audioEffects: AudioEffectsSettings;
+  audioEffectTags: ReplayTags | null;
+  audioEffectRoute: 'idle' | 'official' | 'direct' | 'ready';
   globalLyricDelayMs: number;
   lyricDelayPreview: LyricDelayPreview | null;
   crossfadeEnabled: boolean;

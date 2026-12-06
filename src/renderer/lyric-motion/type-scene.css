@@ -29,11 +29,11 @@
 .type-row-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .type-kinetic { white-space: pre; }
 .type-row[data-phase=waiting] { opacity: .63; }
-.type-mark { text-decoration: underline; text-underline-offset: .12em; }
-.type-singing { color: var(--stage-focus); text-decoration: underline; text-decoration-thickness: .04em; text-underline-offset: .14em; }
+.type-mark { color: var(--lyric-highlight, inherit); text-decoration: underline; text-underline-offset: .12em; }
+.type-singing { color: var(--lyric-highlight, var(--stage-focus)); text-decoration: underline; text-decoration-thickness: .04em; text-underline-offset: .14em; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .motion .type-singing { color: transparent; text-decoration: none; background: linear-gradient(to right, var(--stage-focus) var(--fill), var(--stage-text) var(--fill)); background-clip: text; }
-  .motion .type-composition:dir(rtl) .type-singing { background-image: linear-gradient(to left, var(--stage-focus) var(--fill), var(--stage-text) var(--fill)); }
+  .motion .type-singing { color: transparent; text-decoration: none; background: linear-gradient(to right, var(--lyric-highlight, var(--stage-focus)) var(--fill), var(--stage-text) var(--fill)); background-clip: text; }
+  .motion .type-composition:dir(rtl) .type-singing { background-image: linear-gradient(to left, var(--lyric-highlight, var(--stage-focus)) var(--fill), var(--stage-text) var(--fill)); }
   .motion .type-kinetic .type-singing { position: relative; top: var(--lift, 0); }
 }
 .lyshow[data-style=tilt] .type-composition { border-inline-start: 2px solid #f8c1a05e; padding-inline-start: clamp(12px, 2.3cqw, 36px); }

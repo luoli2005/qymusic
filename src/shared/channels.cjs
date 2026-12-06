@@ -12,6 +12,7 @@ module.exports = Object.freeze({
   stagePickBackground: 'stage:pick-background',
   musicFolders: 'music:folders',
   musicPickFiles: 'music:pick-files',
+  musicReplayGain: 'music:local-replay-gain',
   musicSystemInfo: 'music:system-info',
   musicExport: 'music:export',
   playlistOpenFile: 'playlist:open-file',

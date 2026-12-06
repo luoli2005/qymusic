@@ -1,6 +1,9 @@
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { createMusicFolders } = require('./music-folders.cjs');
+const { open, stat } = require('node:fs/promises');
+const { createGainCache, gainFileStamp } = require('./replay-gain.cjs');
+const { readReplayGainTags, readTrackTags } = require('./metadata.cjs');
 const { randomUUID } = require('node:crypto');
 
 const audioTypes = new Map([
@@ -38,7 +41,13 @@ function openLibrary(filename) {
   const backgroundPath = db.prepare('SELECT path FROM stage_background_files WHERE id = ?');
   const readState = db.prepare('SELECT json FROM library WHERE id = 1');
   const writeState = db.prepare('INSERT INTO library(id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json');
-  const folders = createMusicFolders(db, audioTypes);
+  const gains = createGainCache(db);
+  const folders = createMusicFolders(db, audioTypes, gains);
+  function resolveFile(id) { return getPath.get(id)?.path ?? folders.resolve(id); }
+  async function matchesOpenedFile(id, filename, handle) {
+    if (getPath.get(id)?.path === filename) return true;
+    return folders.matchesOpened(id,filename,await handle.stat({bigint:true}));
+  }
   return {
     folders,
     grant(filePath) {
@@ -51,6 +60,37 @@ function openLibrary(filename) {
       folders.rememberManual(id,filePath);
       return { id: 'local:' + id, title: parsed.name, artist: '未知艺人', url: 'qymedia://track/' + id, origin: 'local' };
     },
+    async readPickedTrack(filePath) {
+      const track = this.grant(filePath);
+      if (!track) return null;
+      const before = await stat(filePath,{bigint:true}).catch(() => null);
+      const tagged = await readTrackTags(track,filePath);
+      const after = await stat(filePath,{bigint:true}).catch(() => null);
+      if (before && after && gainFileStamp(before) === gainFileStamp(after))
+        gains.set(track.id.slice(6),gainFileStamp(after),tagged.replayGain);
+      return tagged;
+    },
+    async readLocalReplayGain(trackId) {
+      const id = typeof trackId === 'string' && /^local:([a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12})$/.exec(trackId)?.[1];
+      if (!id) return null;
+      const filename = resolveFile(id);
+      if (!filename) return null;
+      let handle, stream;
+      try {
+        handle = await open(filename,'r');
+        const info = await handle.stat({bigint:true});
+        if (!info.isFile() || !await matchesOpenedFile(id,filename,handle)) return null;
+        const stamp = gainFileStamp(info);
+        const known = gains.get(id,stamp);
+        if (known !== undefined) return known;
+        stream = handle.createReadStream({start:0,autoClose:false});
+        const tags = await readReplayGainTags(filename,{stream,size:Number(info.size)});
+        if (stamp !== gainFileStamp(await stat(filename,{bigint:true})) || resolveFile(id) !== filename) return null;
+        gains.set(id,stamp,tags);
+        return tags;
+      } catch { return null; }
+      finally { stream?.destroy(); await handle?.close(); }
+    },
     grantBackground(filePath) {
       const mime = backgroundTypes.get(path.extname(filePath).slice(1).toLowerCase());
       if (!path.isAbsolute(filePath) || !mime) return null;
@@ -58,11 +98,7 @@ function openLibrary(filename) {
       return mime.split('/')[0] + ':' + backgroundId.get(filePath).id;
     },
     resolveBackground(id) { return backgroundPath.get(id)?.path; },
-    resolveFile(id) { return getPath.get(id)?.path ?? folders.resolve(id); },
-    async matchesOpenedFile(id, filename, handle) {
-      if (getPath.get(id)?.path === filename) return true;
-      return folders.matchesOpened(id,filename,await handle.stat({bigint:true}));
-    },
+    resolveFile, matchesOpenedFile,
     load() { return readState.get()?.json ?? null; },
     save(json) {
       if (typeof json !== 'string' || Buffer.byteLength(json) > 32 * 1024 * 1024) {

@@ -1,5 +1,5 @@
-import {useEffect, useRef, useState} from 'react';
-import {lyricDelayMs, lyricDelays, maxLyricDelayMs} from '../shared/lyrics';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {lyricDelayMs, lyricDelays, maxLyricDelayMs, type LyricLine} from '../shared/lyrics';
 import type {Player} from './panels';
 import type {Track} from './player';
 import './lyric-timing.css';
@@ -8,7 +8,7 @@ function label(ms: number) {
   return ms === 0 ? '原始时间' : (ms < 0 ? '提前 ' : '延后 ') + Math.abs(ms) / 1000 + ' 秒';
 }
 
-export function LyricCalibration({player, track}: {player: Player; track?: Track}) {
+export function LyricCalibration({player, track, lines}: {player: Player; track?: Track; lines?: LyricLine[]}) {
   const [globalScope, setAll] = useState(false);
   const all = !track || globalScope;
   const inputId = track ? 'song-lyric-delay' : 'global-lyric-delay';
@@ -17,6 +17,13 @@ export function LyricCalibration({player, track}: {player: Player; track?: Track
   const value = all ? global : recording;
   const text = all ? '全局歌词' : '本曲歌词';
   const preview = player.previewLyricDelay;
+  const coverage = useMemo(() => {
+    if (!lines?.length) return null;
+    const timed = lines.filter(line => line.words?.length);
+    const words = timed.reduce((sum, line) => sum + line.words!.length, 0);
+    const translated = lines.filter(line => line.translation?.trim()).length;
+    return `${lines.length} 行歌词 · ${timed.length} 行有逐词时间（${words} 个词段）· ${translated} 行有译文`;
+  }, [lines]);
   useEffect(() => () => preview(null), [preview]);
 
   function save(ms: number) {
@@ -52,5 +59,6 @@ export function LyricCalibration({player, track}: {player: Player; track?: Track
     <output htmlFor={inputId}>{label(value)}</output>
     <button disabled={!value} aria-label={'重置'+text+'偏移'} onClick={() => save(0)}>重置</button>
     {track && <span className="lyric-delay-total" aria-label="歌词合计偏移">合计 · {label(total)}</span>}
+    {coverage && <small className="lyric-coverage" aria-label="本曲歌词数据">{coverage}</small>}
   </div>;
 }

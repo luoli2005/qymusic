@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Icon, ToolButton } from "./icons";
 import { getPlayer, usePlayer, type Track } from "./player";
 import { Verification } from "./player/Verification";
+import { AudioEffectsPanel } from "./AudioEffectsPanel";
 import {
   demos,
   defaultTheme,
@@ -1053,6 +1054,7 @@ function App() {
         <div className="sidecontrols">
           <SleepTimer open={dialog === "sleep"} show={() => setDialog("sleep")} close={close} notify={notify}/>
           <button className="quality-control" aria-haspopup="dialog" onClick={() => setDialog("qq-quality")}>QQ 音质</button>
+          <button className="quality-control fx-launch" aria-label="音效" aria-haspopup="dialog" onClick={() => setDialog("effects")}>音效</button>
           <ToolButton
             name={p.volume ? "vol" : "mute"}
             label={
@@ -1122,6 +1124,7 @@ function App() {
           desktopLyrics={window.desktop?.setDesktopLyricsOpen && <><button onClick={toggleDesktopLyrics} aria-pressed={desktopLyricsOpen}>桌面歌词</button>
             <DesktopLyricsSettingsButton show={() => setDialog("desktop-lyrics")}/></>}
           appearance={() => setDialog("theme")}
+          effects={() => setDialog("effects")}
           onSceneSettingsChange={patch => updateTheme(t => ({ ...t, ...patch }))}
           onViewChange={visualStage => updateTheme(t => ({ ...t, visualStage }))}
           toggleTranslation={() => updateTheme(t => ({ ...t, translatedLyrics: !t.translatedLyrics }))}
@@ -1185,6 +1188,7 @@ function App() {
         />
       )}
       {dialog === "verify" && <Verification onClose={close} />}
+      {dialog === "effects" && <AudioEffectsPanel player={p} close={close}/>}
       {dialog === "track" && rowAction && (
         <Modal title={rowAction.title} onClose={close}>
           <div className="detail-head">

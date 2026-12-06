@@ -502,6 +502,22 @@ export function Preferences({
           />
         </div>
         <div className="prefrow">
+          <span>正在唱的词</span>
+          <div className="lyric-ink-options">
+            <button aria-pressed={theme.lyricHighlight === null}
+              onClick={() => set("lyricHighlight", null)}>跟随舞台</button>
+            <button aria-pressed={theme.lyricHighlight !== null}
+              onClick={() => set("lyricHighlight", theme.lyricHighlight ?? "#ffbc86")}>自选颜色</button>
+            <input aria-label="自选歌词高亮色" type="color" value={theme.lyricHighlight ?? "#ffbc86"}
+              onChange={e => set("lyricHighlight", e.target.value)}/>
+          </div>
+        </div>
+        <div className="prefrow">
+          <span>当前词柔光</span>
+          <button className={"switch " + (theme.lyricGlow ? "on" : "")} role="switch"
+            aria-label="当前词柔光" aria-checked={theme.lyricGlow} onClick={() => set("lyricGlow", !theme.lyricGlow)}><i/></button>
+        </div>
+        <div className="prefrow">
           <span>歌词背景</span>
           <Choice
             a={[

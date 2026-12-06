@@ -92,6 +92,35 @@ try {
 
   await click('播放选集');
   await until('first demo decoding and system media metadata',()=>evaluate(nativeTrack('夜航')));
+  await evaluate(`(() => {
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function(destination,...args) {
+      const result = connect.call(this,destination,...args);
+      if (destination instanceof AudioDestinationNode) {
+        const analyser = this.context.createAnalyser();
+        analyser.fftSize=512;
+        connect.call(this,analyser);
+        window.readEffectPeak=()=>{
+          const data=new Float32Array(analyser.fftSize);
+          analyser.getFloatTimeDomainData(data);
+          return data.reduce((peak,x)=>Math.max(peak,Math.abs(x)),0);
+        };
+        AudioNode.prototype.connect=connect;
+      }
+      return result;
+    };
+  })()`);
+  await click('音效','.playerbar');
+  await evaluate("document.querySelector('.audio-effects [aria-label=均衡与空间]').click()");
+  await until('non-silent processed audio reaches the destination',()=>evaluate(
+    "document.querySelector('.fx-status')?.dataset.route==='ready' && window.readEffectPeak?.()>.0001"));
+  await evaluate("const preset=document.querySelector('[aria-label=音效预设]'); preset.value='hall';preset.dispatchEvent(new Event('change',{bubbles:true}));");
+  await click('效果链','.audio-effects');
+  await until('hall has an active reverb and a live output',()=>evaluate(
+    "Number(document.querySelector('[data-effect=reverb]')?.value)>0 && window.readEffectPeak?.()>.0001"));
+  await click('重置音效','.audio-effects');
+  await evaluate("document.querySelector('.audio-effects [aria-label=均衡与空间]').click()");
+  await click('关闭','.modal');
   await click('暂停');
   await until('paused media session',()=>evaluate("navigator.mediaSession.playbackState === 'paused'"));
   const pausedAt=await evaluate(progress);
@@ -161,6 +190,21 @@ try {
   assert.equal(await evaluate(rows+'.length'),lines.length,'Saved lyric rows match the imported file');
   await evaluate(rows+'[0].click()');
   await until('first lyric selected',()=>evaluate(rows+"[0].getAttribute('aria-current')==='true'"));
+  await click('歌词校准','.stage-options');
+  assert.equal(await evaluate("document.querySelector('.lyric-coverage').textContent"),
+    '2 行歌词 · 1 行有逐词时间（2 个词段）· 2 行有译文');
+  await click('歌词校准','.stage-options');
+  await click('外观','.stage-options');
+  await click('自选颜色','.modal');
+  await click('当前词柔光','.modal');
+  await click('关闭','.modal header');
+  const paintedWord = selector => evaluate(`(() => {
+    const word = document.querySelector(${JSON.stringify(selector)});
+    if (!word) return false;
+    const css = getComputedStyle(word);
+    return css.backgroundImage.includes('rgb(255, 188, 134)') && css.filter.includes('drop-shadow');
+  })()`);
+  await until('custom colour and glow paint the timed word',()=>paintedWord('.lyric-scroll .word-fill'));
   const translations=()=>evaluate("[...document.querySelectorAll('.lyric-scroll .verse-translation')].map(t=>t.textContent)");
   for (const [option, expected] of [['仅当前句',[lines[0].translation]],['当前和下句',lines.map(line=>line.translation)]]) {
     await click('外观','.stage-options');
@@ -200,6 +244,7 @@ try {
     await click(label,'.lyshow-choices');
     await until('original timed type and translation in ' + label,()=>evaluate(
       "document.querySelector('.type-composition')?.textContent==='折一只纸船' && !!document.querySelector('.type-singing') && !!document.querySelector('.lyshow-current .verse-translation')"));
+    assert.ok(await paintedWord('.type-singing'), 'Typeset lyrics should use the selected word colour and glow');
   }
   await click('播放','.stage-transport');
   for (const [label, view] of [['星河粒子','galaxy'], ['封面涟漪','ripple'], ['引力声场','orbit'], ['频谱地形','terrain']]) {
@@ -223,7 +268,7 @@ try {
     }
   }
   await click('返回曲库');
-  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: playback, crossfade, floating and edited lyrics, translations, five lyric styles and four audio-reactive scenes.`);
+  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: audible DSP output, presets, playback, crossfade, floating and edited lyrics, translations and visual stages.`);
 } finally {
   app.kill();
   const exited=await Promise.race([stopped.then(()=>true),wait(3000,false,{ref:false})]);

@@ -25,6 +25,7 @@ export function DesktopLyricsPublisher({player, theme, accent}: {player: Player;
           : status === 'instrumental' ? '纯音乐' : '暂无同步歌词',
         line: line ? {...line, translation: theme.translatedLyrics ? line.translation : undefined} : null,
         gap, playing, motion: theme.motion, position, hasTrack: !!track, accent: color,
+        lyricHighlight: theme.lyricHighlight, lyricGlow: theme.lyricGlow,
       });
     };
     publish();
@@ -32,6 +33,7 @@ export function DesktopLyricsPublisher({player, theme, accent}: {player: Player;
       const timer = window.setInterval(publish, 120);
       return () => clearInterval(timer);
     }
-  }, [track, lines, delay, status, theme.accent, theme.motion, theme.translatedLyrics, accent, playing, pausedPosition, readPosition]);
+  }, [track, lines, delay, status, theme.accent, theme.motion, theme.translatedLyrics,
+    theme.lyricHighlight, theme.lyricGlow, accent, playing, pausedPosition, readPosition]);
   return null;
 }

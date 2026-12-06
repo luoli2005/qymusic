@@ -27,7 +27,7 @@ export function usePlayer() {
   return { ...state, playbackTrack, readPlaybackPosition: p.readPlaybackPosition,
     setVisualizationEnabled: p.setVisualizationEnabled, readVisualFrame: p.readVisualFrame,
     playTrack: p.playTrack, resume: p.resume, pause: p.pause, togglePlayback: p.togglePlayback, listenPreview: p.listenPreview,
-    next: p.next, previous: p.previous, seek: p.seek, setVolume: p.setVolume, setOrder: p.setOrder,
+    next: p.next, previous: p.previous, seek: p.seek, setVolume: p.setVolume, setAudioEffects: p.setAudioEffects, setOrder: p.setOrder,
     previewLyricDelay: p.previewLyricDelay, setGlobalLyricDelay: p.setGlobalLyricDelay,
     setQQQualityPreference: p.setQQQualityPreference, setCrossfadeSeconds: p.setCrossfadeSeconds, setCrossfadeEnabled: p.setCrossfadeEnabled,
     setQueue: p.setQueue, enqueue: p.enqueue, enqueueNext: p.enqueueNext, removeFromQueue: p.removeFromQueue,

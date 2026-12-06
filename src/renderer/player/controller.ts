@@ -1,3 +1,5 @@
+import { readAudioEffects, type AudioEffectsSettings } from '../../shared/audioEffects.ts';
+import { AudioOutput } from './audioOutput.ts';
 import { getStorage, initialState, orders, restore, serialize, validTime, type PlayerStorage } from './storage.ts';
 import type { PlaybackOrder, PlayerState, Playlist, PlaylistSource, Track, TrackResolver } from '../../shared/media';
 import { getPageBridge, getProviderBridge, type PlatformAudioResult, type ProviderBridge, type ProviderPageBridge, type ProviderEvent, type ProviderSession, type QQEngineBridge } from './provider.ts';
@@ -118,6 +120,8 @@ export class PlayerController {
   private closingProvider: Promise<void> | null = null;
   private media: HTMLAudioElement | null = null;
   private readonly visualization = new PlaybackVisualization();
+  private readonly output = new AudioOutput(media => { if (this.media === media) this.update({}); });
+  private saveEffectsTimer?: ReturnType<typeof setTimeout>;
   private sourceRequest: AbortController | null = null;
   private playAttempt = 0;
   private wantsPlayback = false;
@@ -135,7 +139,7 @@ export class PlayerController {
     this.resolveTrack = options.resolveTrack ?? defaultResolver;
     this.random = options.random ?? Math.random;
     this.crossfade = new Crossfade(this.createAudio, this.fadeSource, () => this.verification.concurrentAttempt(),
-      () => this.state.crossfadeSeconds, () => this.state.volume);
+      () => this.state.crossfadeSeconds, () => this.state.volume, this.output);
     const bridge = options.provider ?? getProviderBridge();
     this.provider = getPageBridge(bridge);
     if (bridge?.openQQEngine && bridge.controlQQEngine && bridge.onProviderPlayback) this.qqEngine = bridge as QQEngineBridge;
@@ -146,6 +150,7 @@ export class PlayerController {
       this.storageReadable = false;
       this.state = { ...initialState(), storageError: '未能读取原曲库，本次更改暂未保存。' };
     }
+    this.output.setSettings(this.state.audioEffects);
     this.unsubscribeProvider = bridge?.onProviderPlayback?.(this.observeProvider);
   }
 
@@ -167,10 +172,14 @@ export class PlayerController {
 
   private update(patch: Partial<PlayerState>, persist = false): void {
     this.state = { ...this.state, ...patch };
-    if (patch.status !== undefined) {
-      this.visualization.setMedia(patch.status === 'playing' ? this.media : null);
-      if (patch.status !== 'playing') this.qqLyricClock.hold();
-    }
+    const {status, volume} = this.state;
+    this.state.audioEffectRoute = this.media ? this.output.route(this.media)
+      : this.qqSession || this.providerSession ? 'official' : 'idle';
+    this.state.audioEffectTags = this.output.tags(this.media);
+    const visibleMedia = status === 'playing' ? this.media : null;
+    this.visualization.setMedia(visibleMedia, this.output.analysisNode(visibleMedia));
+    this.output.setMaster(!!visibleMedia, volume);
+    if (patch.status !== undefined && patch.status !== 'playing') this.qqLyricClock.hold();
     for (const listener of this.listeners) listener();
     const staged = this.crossfade?.target;
     if (staged && (patch.queue || patch.order || patch.nextUpIds)) {
@@ -181,6 +190,8 @@ export class PlayerController {
   }
 
   save = async (): Promise<boolean> => {
+    clearTimeout(this.saveEffectsTimer);
+    this.saveEffectsTimer = undefined;
     if (!this.storageReadable) return false;
     const generation = ++this.saveGeneration;
     this.savedAt = Date.now();
@@ -210,7 +221,7 @@ export class PlayerController {
     this.pendingSeek = null;
     const previous = this.media;
     this.media = null;
-    if (previous) releaseDeck(previous);
+    if (previous) { this.output.release(previous); releaseDeck(previous); }
     const session = this.qqSession || this.providerSession;
     const control = this.qqSession ? this.qqEngine?.controlQQEngine.bind(this.qqEngine) : this.provider?.controlProvider.bind(this.provider);
     this.providerSession = null;
@@ -287,7 +298,7 @@ export class PlayerController {
         if (recording.origin === 'local' || recording.origin === 'demo') {
           this.update({ playbackMethod: recording.origin, ...quality(recording) });
         }
-        this.attach(url, request);
+        this.attach(url, request, recording);
       };
       if (typeof result === 'string') attach(result);
       else void result.then(attach).catch(failed);
@@ -316,7 +327,7 @@ export class PlayerController {
         return;
       }
     }
-    this.attach(result.url, request, { preview, acceptPreview, expectedDuration: track.duration });
+    this.attach(result.url, request, track, { preview, acceptPreview, expectedDuration: track.duration });
   }
 
   private async openQQ(track: Track, id: string, acceptPreview: boolean): Promise<void> {
@@ -431,11 +442,11 @@ export class PlayerController {
   private openProvider(track: Track, request: AbortController, previewAccepted = false): void {
     const bridge = this.provider!;
     const sessionId = crypto.randomUUID();
-    this.update({ ...noOutput, playbackMethod: 'platform-page', providerStatus: previewAccepted ? 'preview' : 'awaiting', providerControlNotice: null });
     const opening = bridge.openProvider({ id: track.id, sessionId, url: track.sourceUrl!, presentation: 'embed' });
     const session: ProviderSession = { trackId: track.id, sessionId, opening, startOnOpen: true, ended: false,
       preview: previewAccepted, controlRevision: 0 };
     this.providerSession = session;
+    this.update({ ...noOutput, playbackMethod: 'platform-page', providerStatus: previewAccepted ? 'preview' : 'awaiting', providerControlNotice: null });
     void opening.then(() => {
       if (this.providerSession !== session) return;
       if (session.startOnOpen) this.providerCommand('play');
@@ -561,7 +572,7 @@ export class PlayerController {
     this.update({ crossfadeSeconds: value }, true);
   };
 
-  private attach(url: string, request: AbortController, stream?: { preview: boolean; acceptPreview: boolean; expectedDuration?: number }, prepared?: HTMLAudioElement): void {
+  private attach(url: string, request: AbortController, recording: Track, stream?: { preview: boolean; acceptPreview: boolean; expectedDuration?: number }, prepared?: HTMLAudioElement, direct = false): void {
     if (this.sourceRequest !== request) return;
     if (!url) { this.fail('当前来源没有提供可播放的音频。'); return; }
     const media = prepared ?? this.createAudio();
@@ -631,16 +642,38 @@ export class PlayerController {
       this.fail(code === 2 ? '音频读取中断，请检查连接后重试。'
         : code === 4 ? '找不到可播放的音频，或当前格式不受支持。' : '无法读取这首歌，请检查文件后重试。');
     });
-    media.volume = this.state.volume;
+    this.output.setLevel(media, this.state.volume);
+    if (!prepared) nativeMediaSource(media, url);
+    const replaceWithDirect = () => {
+      if (this.media !== media || this.sourceRequest !== request) return;
+      this.crossfade.cancel();
+      this.visualization.setMedia(null);
+      this.pendingSeek = this.pendingSeek ?? media.currentTime;
+      this.media = null;
+      this.playAttempt++;
+      this.output.release(media);
+      releaseDeck(media);
+      this.attach(url, request, recording, stream, undefined, true);
+    };
+    this.output.register(media, url, recording, replaceWithDirect, direct);
+    if (this.media !== media) return;
     if (prepared) { syncDuration(); this.playing(); return; }
-    nativeMediaSource(media, url);
-    if (!this.state.previewConsentRequired) this.playMedia(media);
+    if (!this.state.previewConsentRequired && this.wantsPlayback) this.playMedia(media);
+    else this.update({status: 'paused'});
   }
 
   private playMedia(media: HTMLAudioElement): void {
     this.wantsPlayback = true;
+    this.output.wake();
     const attempt = ++this.playAttempt;
     this.update({ status: 'loading', error: null });
+    const preparing = this.output.preparing(media);
+    if (preparing) {
+      void preparing.then(() => {
+        if (this.media === media && this.playAttempt === attempt && this.wantsPlayback) this.playMedia(media);
+      });
+      return;
+    }
     const failed = (e: unknown) => {
       if (this.media !== media || this.playAttempt !== attempt) return;
       this.fail(e instanceof Error && e.name === 'NotAllowedError' ? '请再次点击播放以允许音频输出。' : '音频未能播放，请检查文件或重新尝试。');
@@ -781,8 +814,16 @@ export class PlayerController {
     if (!Number.isFinite(value)) return;
     const volume = Math.max(0, Math.min(value, 1));
     this.update({ volume }, true);
-    if (this.media && !this.crossfade.applyVolume()) this.media.volume = volume;
+    if (this.media && !this.crossfade.applyVolume()) this.output.setLevel(this.media, volume);
     if (this.qqSession?.ready) void this.qqCommand('volume', volume);
+  };
+
+  setAudioEffects = (input: AudioEffectsSettings): void => {
+    const audioEffects = readAudioEffects(input);
+    this.output.setSettings(audioEffects);
+    this.update({audioEffects});
+    clearTimeout(this.saveEffectsTimer);
+    this.saveEffectsTimer = setTimeout(() => { void this.save(); }, 350);
   };
 
   setOrder = (order: PlaybackOrder): void => {
@@ -837,7 +878,7 @@ export class PlayerController {
       this.media = null;
       this.sourceRequest?.abort();
       const request = this.sourceRequest = deck.request;
-      if (old) releaseDeck(old);
+      if (old) { this.visualization.setMedia(null); this.output.release(old); releaseDeck(old); }
       this.activeEvidence = deck.evidence;
       this.pendingSeek = null;
       const { recording, stream, preference, url } = deck.source;
@@ -845,7 +886,7 @@ export class PlayerController {
         position: deck.media.currentTime, duration: deck.media.duration, playbackMethod: stream ? 'platform-stream' : recording.origin === 'demo' ? 'demo' : 'local',
         requestedQQQuality: preference ?? null, providerStatus: 'none', sourceVerified: false, error: null, previewConsentRequired: false,
         providerControlNotice: null }, true);
-      this.attach(url, request, stream ? {preview:false, acceptPreview:false, expectedDuration:target.duration} : undefined, deck.media);
+      this.attach(url, request, recording, stream ? {preview:false, acceptPreview:false, expectedDuration:target.duration} : undefined, deck.media);
     } else if (target) this.start(target, 0, ended ? 'auto-next' : 'manual-next');
     else if (!ended && this.state.providerStatus === 'preview') {
       this.releaseMedia();
@@ -1113,6 +1154,7 @@ export class PlayerController {
   };
 
   dispose = (): void => {
+    if (this.saveEffectsTimer) void this.save();
     this.releaseMedia();
     this.unsubscribeProvider?.();
     this.listeners.clear();

@@ -42,6 +42,8 @@ export type Theme = StageScene & {
   stagePalette: "cover" | "paper" | "night";
   translatedLyrics: boolean;
   translationScope: TranslationScope;
+  lyricHighlight: string | null;
+  lyricGlow: boolean;
   sideOrder: "library" | "playlists";
   fontSize: "normal" | "large";
 };
@@ -63,6 +65,8 @@ export const defaultTheme: Theme = {
   stagePalette: "cover",
   translatedLyrics: true,
   translationScope: "all",
+  lyricHighlight: null,
+  lyricGlow: false,
   sideOrder: "library",
   fontSize: "normal",
 };
@@ -92,6 +96,9 @@ export function readTheme(value: unknown): Theme {
     stagePalette: o.stagePalette === "paper" || o.stagePalette === "night" ? o.stagePalette : "cover",
     translatedLyrics: typeof o.translatedLyrics === "boolean" ? o.translatedLyrics : true,
     translationScope: o.translationScope === "current" || o.translationScope === "next" ? o.translationScope : "all",
+    lyricHighlight: typeof o.lyricHighlight === "string" && /^#[\da-f]{6}$/i.test(o.lyricHighlight)
+      ? o.lyricHighlight.toLowerCase() : null,
+    lyricGlow: o.lyricGlow === true,
     sideOrder: o.sideOrder === "playlists" ? "playlists" : "library",
     fontSize: o.fontSize === "large" ? "large" : "normal",
   };

@@ -1,3 +1,4 @@
+import { readAudioEffects } from '../../shared/audioEffects.ts';
 import type { Origin, PlaybackOrder, PlayerState, Playlist, Track } from '../../shared/media';
 import { nextRequests } from './queue.ts';
 import { lyricDelayMs } from '../../shared/lyrics.ts';
@@ -48,6 +49,7 @@ export function validTime(value: unknown): value is number {
 
 export function initialState(): PlayerState {
   return { library: [], queue: [], nextUpIds: [], current: null, favorites: [], playlists: [],
+    audioEffects: readAudioEffects(null), audioEffectRoute: 'idle', audioEffectTags: null,
     globalLyricDelayMs: 0, lyricDelayPreview: null,
     status: 'idle', position: 0, duration: 0, volume: 0.8, crossfadeEnabled: false, crossfadeSeconds: 4, order: 'sequence', error: null, storageError: null,
     qqQualityPreference: 'auto', requestedQQQuality: null, rendition: null, nominalBitrate: null,
@@ -93,6 +95,7 @@ export function restore(json: string | null): PlayerState {
     order: orders.includes(data.order) ? data.order : initial.order,
     qqQualityPreference: isQQQualityPreference(data.qqQualityPreference) ? data.qqQualityPreference : initial.qqQualityPreference,
     globalLyricDelayMs: lyricDelayMs(data.globalLyricDelayMs),
+    audioEffects: readAudioEffects(data.audioEffects),
     crossfadeEnabled: data.crossfadeEnabled === true,
     crossfadeSeconds: validTime(data.crossfadeSeconds) ? Math.max(1, Math.min(12, Math.round(data.crossfadeSeconds))) : 4,
     volume: validTime(data.volume) ? Math.min(1, data.volume) : initial.volume,
@@ -107,7 +110,7 @@ export function serialize(s: PlayerState): string {
     return temporary ? { ...t, url: undefined } : t;
   });
   return JSON.stringify({ version: 1, library, queue: s.queue.map(t => t.id), nextUpIds: s.nextUpIds,
-    globalLyricDelayMs: s.globalLyricDelayMs,
+    globalLyricDelayMs: s.globalLyricDelayMs, audioEffects: s.audioEffects,
     currentId: s.current?.id, favorites: s.favorites, playlists: s.playlists,
     position: s.position, order: s.order, volume: s.volume, crossfadeEnabled: s.crossfadeEnabled, crossfadeSeconds: s.crossfadeSeconds, qqQualityPreference: s.qqQualityPreference });
 }

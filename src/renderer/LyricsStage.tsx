@@ -20,13 +20,14 @@ import { readTrackStage, stageSnapshot, type StageScene } from "../shared/stage"
 import { TrackStagePin } from "./TrackStagePin";
 
 export function Stage({
-  p, track, theme: globalTheme, close, appearance, toggleTranslation, lyrics, play, seekable, fullscreen, toggleFullscreen, onViewChange, onSceneSettingsChange, desktopLyrics,
+  p, track, theme: globalTheme, close, appearance, effects, toggleTranslation, lyrics, play, seekable, fullscreen, toggleFullscreen, onViewChange, onSceneSettingsChange, desktopLyrics,
 }: {
   p: Player;
   track: Track;
   theme: Theme;
   close: () => void;
   appearance: () => void;
+  effects: () => void;
   toggleTranslation: () => void;
   lyrics: () => void;
   play: () => void;
@@ -67,8 +68,9 @@ export function Stage({
   const nextPosition = cue?.next ? lyricSeekPosition(cue.next.time, delay, duration) : null;
   return (
     <section className={"stage " + theme.stage + " palette-" + theme.stagePalette}
-      data-playing={playing} data-view={theme.visualStage} aria-label="沉浸播放"
-      style={track.artwork ? { "--stage-art": "url(" + JSON.stringify(new URL(track.artwork, document.baseURI).href) + ")" } as CSSProperties : undefined}>
+      data-playing={playing} data-view={theme.visualStage} data-lyric-glow={theme.lyricGlow} aria-label="沉浸播放"
+      style={{ "--lyric-highlight": theme.lyricHighlight ?? undefined,
+        "--stage-art": track.artwork ? "url(" + JSON.stringify(new URL(track.artwork, document.baseURI).href) + ")" : undefined } as CSSProperties}>
       <StageBackgroundLayer settings={{...theme, ...backgroundDraft}} cover={track.artwork} playing={playing} motion={theme.motion}/>
       <header className="stage-top">
         <button onClick={close}><Icon name="down" />返回曲库</button>
@@ -92,7 +94,7 @@ export function Stage({
         <TrackStagePin pinned={!!pinned} toggle={() => saveTrackStage(pinned ? undefined :
           stageSnapshot({ ...globalTheme, lyricMotionStyle: styleForRecording(track.id, globalTheme) }))}/>
       </div>
-      {showTiming && status === "ready" && <LyricCalibration key={track.id} player={p} track={track}/>}
+      {showTiming && status === "ready" && <LyricCalibration key={track.id} player={p} track={track} lines={lines}/>}
       {theme.visualStage === "lyric-motion" ?
         <LyricShow track={track} theme={theme} lines={lines} status={status} current={current} gap={gap}
           source={lyricSource} readPosition={readPosition} playing={playing} delay={delay} duration={duration}
@@ -165,6 +167,7 @@ export function Stage({
             <Icon name={p.status === "playing" ? "pause" : "play"}/>
           </button>
           <ToolButton name="next" label="下一首" onClick={p.next} />
+          <button className="stage-fx-launch" aria-haspopup="dialog" onClick={effects}>音效</button>
         </div>
       </footer>
     </section>

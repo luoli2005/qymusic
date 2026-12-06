@@ -1,10 +1,19 @@
+const {replayGainTags} = require('./replay-gain.cjs');
+
+async function readReplayGainTags(filePath, opened) {
+  const {parseStream} = await import('music-metadata');
+  const metadata = await parseStream(opened.stream, {path:filePath,size:opened.size}, {skipCovers:true,duration:false});
+  return replayGainTags(metadata) ?? null;
+}
+
 async function readTrackTags(track, filePath, opened) {
   try {
     const { parseFile, parseStream, TimestampFormat } = await import('music-metadata');
     const options = { duration: true, skipCovers: true };
-    const { common, format } = opened
+    const metadata = opened
       ? await parseStream(opened.stream, {path:filePath, size:opened.size}, options)
       : await parseFile(filePath, options);
+    const { common, format } = metadata;
     const lyricTag = common.lyrics?.find((tag) =>
       tag.timeStampFormat === TimestampFormat.milliseconds && tag.syncText?.length
     );
@@ -18,6 +27,7 @@ async function readTrackTags(track, filePath, opened) {
       duration: Number.isFinite(format.duration) ? format.duration : undefined,
       ...(Number.isFinite(format.bitrate) && format.bitrate > 0 && { bitrate: Math.round(format.bitrate) }),
       ...(format.codec && { codec: format.codec }),
+      replayGain: replayGainTags(metadata),
       lyrics, ...(lyrics?.length && {lyricSource:'embedded'}),
     };
   } catch {
@@ -26,4 +36,4 @@ async function readTrackTags(track, filePath, opened) {
   }
 }
 
-module.exports = { readTrackTags };
+module.exports = { readTrackTags, readReplayGainTags };
