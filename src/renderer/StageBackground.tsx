@@ -32,7 +32,11 @@ function MediaLayer({settings, url, video, playing, motion, cover}: {
   settings: StageBackground; url: string; video: boolean; playing: boolean; motion: boolean; cover?: string;
 }) {
   const [state, setState] = useState<"loading" | "ready" | "missing">("loading");
+  const [attempt, setAttempt] = useState(0);
   const missing = state === "missing";
+  // Chromium can remember a failed media load even after the original file is put back.
+  const source = attempt && url.startsWith("qymedia://background/") ? url + "?retry=" + attempt : url;
+  const retry = () => { setAttempt(value => value + 1); setState("loading"); };
   const media = useRef<HTMLVideoElement>(null);
   const callbacks = useRef({ready: () => setState("ready"), failed: () => setState("missing")});
   useEffect(() => {
@@ -59,12 +63,12 @@ function MediaLayer({settings, url, video, playing, motion, cover}: {
       document.removeEventListener("visibilitychange", sync);
       element.pause();
     };
-  }, [playing, motion, url, video, missing]);
+  }, [playing, motion, source, video, missing]);
   useEffect(() => {
     if (!missing) return;
-    const retry = (e: Event) => { if ((e as CustomEvent).detail === url) setState("loading"); };
-    window.addEventListener("shipin-background-reselected", retry);
-    return () => window.removeEventListener("shipin-background-reselected", retry);
+    const reselected = (e: Event) => { if ((e as CustomEvent).detail === url) retry(); };
+    window.addEventListener("shipin-background-reselected", reselected);
+    return () => window.removeEventListener("shipin-background-reselected", reselected);
   }, [missing, url]);
   const pos = settings.backgroundX + "% " + settings.backgroundY + "%";
   const style = {
@@ -75,13 +79,13 @@ function MediaLayer({settings, url, video, playing, motion, cover}: {
   return <>
     <div className="stage-background-layer" aria-hidden="true" data-state={state} style={style}>
       {state === "missing" ? <div className="stage-background-fallback"/> : video ?
-        <video ref={media} src={url} muted loop playsInline preload="auto" disablePictureInPicture
+        <video ref={media} src={source} muted loop playsInline preload="auto" disablePictureInPicture
           onLoadedData={event => event.currentTarget.videoWidth > 0 ? callbacks.current.ready() : callbacks.current.failed()}
           onError={callbacks.current.failed}/> :
-        <StillImage url={url} ready={callbacks.current.ready} failed={callbacks.current.failed}/>}
+        <StillImage url={source} ready={callbacks.current.ready} failed={callbacks.current.failed}/>}
       <div className="stage-background-mask"/>
     </div>
-    {state === "missing" && <div className="stage-bg-warning" role="status">本机无法读取背景，已恢复封面 <button onClick={() => setState("loading")}>重试</button></div>}
+    {state === "missing" && <div className="stage-bg-warning" role="status">本机无法读取背景，已恢复封面 <button onClick={retry}>重试</button></div>}
   </>;
 }
 
