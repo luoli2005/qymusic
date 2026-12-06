@@ -198,7 +198,7 @@ function createMusicFolders(db, audioTypes) {
             && old.title === file.metadata.title && old.artist === file.metadata.artist;
         });
         let key = file.movedId || [sameFile?.id,moved?.id,named?.id,previous?.id]
-          .find(candidate => candidate && !used.has(candidate) && !contentMoves.has(candidate));
+          .find(candidate => candidate && !contentMoves.has(candidate));
         if (!key && counts.get(file.digest) === 1) {
           const matches=byDigest.all(file.digest).filter(m => !used.has(m.id) && !fs.existsSync(m.last_path));
           if (matches.length === 1) key=matches[0].id;
