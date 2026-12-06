@@ -5,6 +5,7 @@ module.exports = Object.freeze({
   sleepTimerExpired: 'sleep:expired',
   sleepTimerSaved: 'sleep:saved',
   desktopLyricsOpen: 'lyrics-window:open',
+  desktopLyricsOptions: 'lyrics-window:options',
   desktopLyricsVisible: 'lyrics-window:visible',
   desktopLyricsFrame: 'lyrics-window:frame',
   desktopLyricsAction: 'lyrics-window:action',

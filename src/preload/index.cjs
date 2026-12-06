@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('desktop', {
     return () => ipcRenderer.removeListener(channels.sleepTimerExpired, listener);
   },
   setDesktopLyricsOpen: (open) => ipcRenderer.invoke(channels.desktopLyricsOpen, open),
+  desktopLyricsOptions: (patch) => ipcRenderer.invoke(channels.desktopLyricsOptions, patch),
   publishDesktopLyrics: (frame) => ipcRenderer.send(channels.desktopLyricsFrame, frame),
   onDesktopLyricsVisible: (callback) => {
     const listener = (_event, visible) => callback(visible);

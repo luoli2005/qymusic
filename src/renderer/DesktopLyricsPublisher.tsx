@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { currentLyric, lyricInterlude, lyricDelayMs, lyricPositionAt } from '../shared/lyrics';
+import { currentLyric, lyricInterlude, lyricDelays, lyricPositionAt } from '../shared/lyrics';
 import type { Theme } from './content';
 import type { Player } from './panels';
 import { useLyrics } from './useLyrics';
@@ -10,10 +10,10 @@ export function DesktopLyricsPublisher({player, theme, accent}: {player: Player;
   const playing = player.status === 'playing';
   const pausedPosition = playing ? null : player.position;
   const readPosition = player.readPlaybackPosition;
+  const {total: delay} = lyricDelays(player, track);
   useEffect(() => {
     const shell = document.querySelector('.shell');
     const color = accent || (shell && getComputedStyle(shell).getPropertyValue('--accent').trim()) || '#ffd5a1';
-    const delay = lyricDelayMs(track?.lyricDelayMs);
     const publish = () => {
       const position = lyricPositionAt(readPosition(), delay);
       const current = currentLyric(lines, position);
@@ -32,6 +32,6 @@ export function DesktopLyricsPublisher({player, theme, accent}: {player: Player;
       const timer = window.setInterval(publish, 120);
       return () => clearInterval(timer);
     }
-  }, [track, lines, status, theme.accent, theme.motion, theme.translatedLyrics, accent, playing, pausedPosition, readPosition]);
+  }, [track, lines, delay, status, theme.accent, theme.motion, theme.translatedLyrics, accent, playing, pausedPosition, readPosition]);
   return null;
 }

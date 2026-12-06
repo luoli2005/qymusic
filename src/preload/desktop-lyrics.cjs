@@ -8,5 +8,11 @@ contextBridge.exposeInMainWorld('lyricWindow',{
     ipcRenderer.send(channels.desktopLyricsAction, 'ready');
     return () => ipcRenderer.removeListener(channels.desktopLyricsFrame, listener);
   },
-  action(value) {if (['close','show','toggle','next'].includes(value)) ipcRenderer.send(channels.desktopLyricsAction,value);},
+  onOptions(callback) {
+    const listener = (_event, options) => callback(options);
+    ipcRenderer.on(channels.desktopLyricsOptions, listener);
+    ipcRenderer.send(channels.desktopLyricsAction, 'ready');
+    return () => ipcRenderer.removeListener(channels.desktopLyricsOptions, listener);
+  },
+  action(value) {if (['close','show','toggle','next','settings'].includes(value)) ipcRenderer.send(channels.desktopLyricsAction,value);},
 });

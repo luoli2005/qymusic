@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { currentLyric, lyricDelayMs, lyricPositionAt, lyricSeekPosition, type LyricLine } from '../../shared/lyrics';
+import { currentLyric, lyricDelays, lyricPositionAt, lyricSeekPosition, type LyricLine } from '../../shared/lyrics';
 import { Modal, type Player } from '../panels';
 import { getPlayer, type Track } from '../player';
 import { useLyrics } from '../useLyrics';
@@ -52,12 +52,11 @@ function Editor({ track, player: p, close, notify, initial, original }: Props & 
   const suppressed = useRef(false);
   const platform = track.origin === 'qq' || track.origin === 'netease';
   const stampAvailable = p.current?.id === track.id && (p.status === 'playing' || p.status === 'paused') && !!p.playbackMethod;
-  const delay = lyricDelayMs(track.lyricDelayMs);
+  const {total: delay} = lyricDelays(p, track);
   const liveRead = useCallback(() => {
     const player = getPlayer(), state = player.getSnapshot();
     if (state.current?.id !== track.id || !state.playbackMethod || !['playing','paused'].includes(state.status)) return null;
-    const raw = state.playbackMethod === 'qq-engine' || state.playbackMethod === 'platform-page' ? state.position : player.readPlaybackPosition();
-    return Math.max(0, lyricPositionAt(raw, delay));
+    return lyricPositionAt(player.readPlaybackPosition(), delay);
   }, [track.id, delay]);
   const now = stampAvailable ? liveRead() : null;
   const livePreview = useCallback(() => previewAt ?? liveRead() ?? 0, [previewAt, liveRead]);
@@ -97,6 +96,7 @@ function Editor({ track, player: p, close, notify, initial, original }: Props & 
   function stamp(fn: (value: number) => void) {
     const t = liveRead();
     if (t == null) { error('请先播放正在编辑的这首歌'); return; }
+    if (t < 0) { error('尚未到校准后的歌词起点'); return; }
     fn(Number(seconds(t)));
   }
   function guarded(fn: () => void) {
@@ -149,8 +149,8 @@ function Editor({ track, player: p, close, notify, initial, original }: Props & 
         }}>{p.current?.id===track.id && p.status==='playing' ? '暂停本曲' : '播放本曲'}</button>
         <time>{now == null ? '等待本曲播放' : seconds(now) + ' 秒'}</time>
         {p.current && p.current.id !== track.id && <small>正在播放另一首歌，点「播放本曲」后可打点。</small>}
-        {now != null && p.playbackMethod === 'qq-engine' && <small>QQ 引擎报告位置</small>}
-        {delay!==0 && <small>已计入本曲歌词校准</small>}
+        {now != null && p.playbackMethod === 'qq-engine' && <small>QQ 引擎播放时钟</small>}
+        {delay!==0 && <small>已计入全局与本曲校准</small>}
         <button disabled={!line || line.time == null || !stampAvailable} onClick={() => {
           if (line?.time!=null) { const t=lyricSeekPosition(line.time,delay,p.duration); if(t!=null) p.seek(t); }
         }}>定位本句</button>

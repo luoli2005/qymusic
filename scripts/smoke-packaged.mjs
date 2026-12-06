@@ -190,11 +190,23 @@ try {
   await until('dial and bilingual caption',()=>evaluate("!!document.querySelector('.lyshow[data-style=dial] .lyshow-current .verse-translation')"));
   await click('对话','.lyshow-choices');
   await until('active and next lyric messages',()=>evaluate("!!document.querySelector('.lyshow-bubble.active .verse-text') && !!document.querySelector('.lyshow-bubble.upcoming')"));
-  for (const [label, view] of [['星河粒子','galaxy'], ['封面涟漪','ripple'], ['引力声场','orbit']]) {
+  await click('暂停','.stage-transport');
+  await evaluate(`(() => {
+    const slider=document.querySelector('[aria-label=歌词播放进度]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(slider,1.5);
+    slider.dispatchEvent(new Event('input',{bubbles:true}));
+  })()`);
+  for (const label of ['斜体海报', '云阶']) {
+    await click(label,'.lyshow-choices');
+    await until('original timed type and translation in ' + label,()=>evaluate(
+      "document.querySelector('.type-composition')?.textContent==='折一只纸船' && !!document.querySelector('.type-singing') && !!document.querySelector('.lyshow-current .verse-translation')"));
+  }
+  await click('播放','.stage-transport');
+  for (const [label, view] of [['星河粒子','galaxy'], ['封面涟漪','ripple'], ['引力声场','orbit'], ['频谱地形','terrain']]) {
     await click(label);
     const selector = '.stage[data-view="' + view + '"] .field-status[data-live=true]';
     await until(label + ' receives media samples', () => evaluate('!!document.querySelector(' + JSON.stringify(selector) + ')'));
-    assert.ok(await evaluate("document.querySelector('.field-backdrop').width > 100"), 'Stage canvas is sized to the window');
+    assert.ok(await evaluate("document.querySelector('.field-backdrop, .terrain-map').width > 100"), 'Stage canvas is sized to the window');
     if (view==='orbit') {
       await until('painted orbit frame',()=>evaluate(`(() => {
         const surface=document.querySelector('canvas.orbit-surface');
@@ -211,7 +223,7 @@ try {
     }
   }
   await click('返回曲库');
-  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: playback, crossfade controls, floating and edited lyrics, translations, fireworks, dial, dialogue and three audio-reactive scenes.`);
+  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: playback, crossfade, floating and edited lyrics, translations, five lyric styles and four audio-reactive scenes.`);
 } finally {
   app.kill();
   const exited=await Promise.race([stopped.then(()=>true),wait(3000,false,{ref:false})]);

@@ -1,4 +1,4 @@
-import type { LyricLine } from './lyrics';
+import type { LyricLine, LyricDelayPreview } from './lyrics';
 import type { QQQualityPreference, QQRendition } from './playback';
 import type { StageScene } from './stage';
 
@@ -63,6 +63,8 @@ export interface PlayerState {
   position: number;
   duration: number;
   volume: number;
+  globalLyricDelayMs: number;
+  lyricDelayPreview: LyricDelayPreview | null;
   crossfadeEnabled: boolean;
   crossfadeSeconds: number;
   order: PlaybackOrder;

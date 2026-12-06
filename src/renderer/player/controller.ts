@@ -6,6 +6,7 @@ import { reconcileFolderTracks } from './folder-tracks.ts';
 import { nextRequests, pendingStart, shuffledPending } from './queue.ts';
 import { PlaybackEvidence, type Trigger } from './evidence.ts';
 import { PlaybackVisualization } from './visualization.ts';
+import { lyricDelayMs, type LyricDelayPreview } from '../../shared/lyrics.ts';
 import { QQLyricClock } from './qqClock.ts';
 import { isQQQualityPreference, type QQQualityPreference, type QQRendition } from '../../shared/playback.ts';
 
@@ -534,6 +535,16 @@ export class PlayerController {
     if (!track.localFileId && (recording.availability === 'preview' || recording.availability === 'unavailable')) return null;
     const url = await this.resolveTrack(recording, signal);
     return url && !signal.aborted ? { recording, url } : null;
+  };
+
+  previewLyricDelay = (preview: LyricDelayPreview | null): void => {
+    if (preview === null && this.state.lyricDelayPreview === null) return;
+    this.update({ lyricDelayPreview: preview ? {trackId:preview.trackId, delayMs:lyricDelayMs(preview.delayMs)} : null });
+  };
+
+  setGlobalLyricDelay = (value: number): void => {
+    const globalLyricDelayMs = lyricDelayMs(value);
+    this.update({globalLyricDelayMs, lyricDelayPreview:null}, globalLyricDelayMs !== this.state.globalLyricDelayMs);
   };
 
   setCrossfadeEnabled = (enabled: boolean): void => {

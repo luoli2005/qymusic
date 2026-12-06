@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { lyricSeekPosition, showLineTranslation, type LyricInterlude, type LyricLine } from '../../shared/lyrics';
-import type { LyricMotionStyle } from '../../shared/stage';
+import { lyricStyleLabels, lyricStyles, styleForRecording, type LyricMotionStyle, type LyricRotation } from '../../shared/lyricStyles';
 import type { Track } from '../player';
 import { time, type Theme } from '../content';
 import { Interlude, TimedLyricText, useClockValue } from '../stage-lyrics';
 import { lyricLightCues } from '../player/lyricMotion';
 import { paintDial, paintFireworks } from './drawing';
+import { TypeScene } from './TypeScene';
 import './lyric-show.css';
-
-const styles = [['fireworks', '花火'], ['dial', '时计'], ['dialogue', '对话']] as const;
 
 function CurrentBubble({ line, index, readPosition, playing, children }: {
   line?: LyricLine; index: number; readPosition: () => number; playing: boolean; children: ReactNode;
@@ -72,17 +71,21 @@ function LightCanvas({ style, lines, readPosition, playing, motion }: {
   return <canvas ref={canvas} aria-hidden="true" className="lyshow-canvas"/>;
 }
 
-export function LyricShow({ track, theme, lines, current, gap, source, status, playing, readPosition, duration, delay, onSeek, onStyle }: {
+export function LyricShow({ track, theme, lines, current, gap, source, status, playing, readPosition, duration, delay, onSeek, onStyle, onRotation }: {
   track: Track; theme: Theme; lines: LyricLine[]; current: number; gap: LyricInterlude | null; source: string;
   status: 'ready' | 'loading' | 'instrumental' | 'unavailable'; playing: boolean; readPosition: () => number;
   duration: number; delay: number; onSeek?: (position: number) => void; onStyle: (value: LyricMotionStyle) => void;
+  onRotation?: (settings: LyricRotation) => void;
 }) {
-  const style = theme.lyricMotionStyle ?? 'fireworks';
+  const style = styleForRecording(track.id, theme);
+  const typeset = style === 'tilt' || style === 'steps';
+  const pool = theme.lyricStylePool ?? lyricStyles;
   const active = lines[current], next = lines[current + 1];
   const quiet = status === 'instrumental' ? '纯音乐' : status === 'loading' ? '正在读取歌词' : status === 'ready' ? '前奏' : '暂无同步歌词';
   const translate = (index: number) => theme.translatedLyrics && lines[index]?.translation &&
     showLineTranslation(theme.translationScope, index, current, !!gap);
-  const renderLine = (index: number, isCurrent: boolean) => <>{isCurrent
+  const renderLine = (index: number, isCurrent: boolean) => <>{isCurrent && typeset
+    ? <TypeScene style={style} line={lines[index]} readPosition={readPosition} playing={playing}/> : isCurrent
     ? <TimedLyricText line={lines[index]} readPosition={readPosition} playing={playing}/>
     : <span className="verse-text" dir="auto">{lines[index].text}</span>}
     {translate(index) && <small className="verse-translation" dir="auto">{lines[index].translation}</small>}
@@ -96,10 +99,25 @@ export function LyricShow({ track, theme, lines, current, gap, source, status, p
   }
   const currentContent = gap ? <Interlude gap={gap}/> : active ? renderLine(current, true) : <span className="lyshow-quiet">{quiet}</span>;
   return <div className="lyshow" data-style={style} aria-label="歌词演出舞台">
-    {style !== 'dialogue' && <LightCanvas style={style} lines={lines} readPosition={readPosition} playing={playing} motion={theme.motion}/>}
+    {(style === 'fireworks' || style === 'dial') && <LightCanvas style={style} lines={lines} readPosition={readPosition} playing={playing} motion={theme.motion}/>}
     <header className="lyshow-tools"><div className="lyshow-name"><strong>{track.title}</strong><small>{track.artist}</small></div>
-      <div className="lyshow-choices" role="group" aria-label="歌词演出样式">
-        {styles.map(([id, label]) => <button key={id} aria-pressed={style === id} onClick={() => onStyle(id)}>{label}</button>)}
+      <div className="lyshow-style-tools"><div className="lyshow-choices" role="group" aria-label="歌词演出样式">
+        {lyricStyles.map(id => <button key={id} aria-pressed={style === id} onClick={() => onStyle(id)}>{lyricStyleLabels[id]}</button>)}
+      </div>
+      {onRotation && <details className="lyshow-rotation" onBlur={e => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+      }} onKeyDown={e => { if (e.key === 'Escape') {
+        e.currentTarget.open = false; e.currentTarget.querySelector('summary')?.focus();
+      }}}>
+        <summary data-on={!!theme.lyricStyleRotation}>轮换</summary>
+        <div className="lyshow-rotation-menu">
+          <label><input type="checkbox" checked={!!theme.lyricStyleRotation}
+            onChange={e => onRotation({lyricStyleRotation:e.target.checked})}/>按歌曲轮换样式</label>
+          <fieldset><legend>参与轮换</legend>{lyricStyles.map(id =>
+            <label key={id}><input type="checkbox" checked={pool.includes(id)} disabled={pool.length === 1 && pool[0] === id}
+              onChange={e => onRotation({lyricStylePool:e.target.checked ? [...pool,id] : pool.filter(item => item !== id)})}/>{lyricStyleLabels[id]}</label>)}</fieldset>
+        </div>
+      </details>}
       </div>
     </header>
     {style === 'dialogue' ? <div className="lyshow-dialogue">

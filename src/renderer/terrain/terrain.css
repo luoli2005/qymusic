@@ -1,0 +1,34 @@
+.shell .stage[data-view=terrain] {
+  --stage-bg:#111b22; --stage-text:#eaf3ef; --stage-muted:#b4c6c5; --stage-focus:#f4dda6;
+  background: radial-gradient(ellipse at 47% 52%,#1a383d,transparent 57%),linear-gradient(160deg,#0b141b,#111e26 58%,#12191e);
+}
+.stage[data-view=terrain]:has(.terrain-scene[data-palette=ember]) { background:radial-gradient(ellipse at 48% 52%,#462a39,transparent 56%),#171520; }
+.stage[data-view=terrain]:has(.terrain-scene[data-palette=glacier]) { background:radial-gradient(ellipse at 48% 52%,#1c3548,transparent 56%),#111a28; }
+.stage[data-view=terrain]::before { content:none; }
+.terrain-scene { min-height:0; flex:1; display:flex; flex-direction:column; margin:clamp(8px,2vh,22px) clamp(20px,5vw,90px) 0; }
+.terrain-heading { position:relative; display:flex; justify-content:space-between; align-items:flex-start; gap:12px; z-index:2; }
+.terrain-song { display:flex; gap:12px; align-items:center; min-width:0; }
+.terrain-song .cover { width:clamp(40px,5.4vh,62px);height:clamp(40px,5.4vh,62px);border-radius:5px;flex:none; }
+.terrain-song > div { min-width:0; }
+.terrain-song h2,.terrain-song p,.terrain-song small { margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.terrain-song h2 { font-size:clamp(17px,2.5vw,31px); line-height:1.18; font-weight:550; }
+.terrain-song small,.terrain-song p { font-size:11px;color:var(--stage-muted); }
+.terrain-tools { display:flex;align-items:center;column-gap:14px;position:relative;flex-shrink:0; }
+.terrain-map { display:block;width:100%;flex:1;min-height:0;margin-top:3px; }
+.terrain-settings { position:absolute;right:0;top:calc(100% + 6px);z-index:3;width:235px;padding:12px;
+  display:grid;gap:10px;background:#132029f5;color:#e6eeef;border-radius:8px;border:1px solid #81939b66;box-shadow:0 9px 25px #07101870; }
+.terrain-band { display:flex;gap:10px; }
+.terrain-band label { display:grid;flex:1;gap:3px;font-size:11px;color:#c5d1d0; }
+.terrain-band select { min-width:0;width:100%;border:1px solid #657780;border-radius:4px;background:#162932;color:#f0f2ee;padding:3px;font-size:12px; }
+.terrain-slider { display:grid;grid-template-columns:52px minmax(35px,1fr) 31px;align-items:center;gap:6px;font-size:12px; }
+.terrain-slider input { min-width:0;width:100%; }
+.terrain-slider input[type=range]::-webkit-slider-thumb { opacity:1;background:#b9d5c9; }
+.terrain-slider output { text-align:right;font:11px ui-monospace,monospace; }
+.terrain-inks { display:flex;gap:4px; }
+.terrain-inks button { display:flex;align-items:center;justify-content:center;gap:4px;flex:1;border-radius:4px;padding:4px 3px;font-size:11px;color:#d4dedf;border:1px solid #60717a; }
+.terrain-inks button[aria-pressed=true] { background:#d0dfdc24;border-color:#c3dad5; }
+.terrain-inks i { width:8px;height:8px;border-radius:50%; background:#82d1af; }
+.terrain-inks i[data-ink=ember] { background:#ff9b81; }
+.terrain-inks i[data-ink=glacier] { background:#89ccf0; }
+@media(max-height:640px) { .terrain-song .cover {width:35px;height:35px;} .terrain-scene {margin-top:5px;} }
+@media(max-width:960px) { .stage-modes {flex-wrap:wrap;justify-content:center;} .stage-modes button {padding-inline:7px;} }

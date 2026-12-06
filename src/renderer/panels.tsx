@@ -7,6 +7,7 @@ import {
   type Theme,
 } from "./content";
 import { usePlayer, type Track } from "./player";
+import { LyricCalibration } from "./LyricCalibration";
 import { ThemePresets } from "./ThemePresets";
 import { readTrackStage } from "../shared/stage";
 import { sharedTrack } from "./player/platformTrack";
@@ -381,6 +382,7 @@ function Choice({
   );
 }
 export function Preferences({
+  player,
   theme,
   previewTrack,
   coverStatus,
@@ -388,6 +390,7 @@ export function Preferences({
   onClose,
   notify,
 }: {
+  player: Player;
   theme: Theme;
   previewTrack: Track | null;
   coverStatus: "loading" | "ready" | "unavailable";
@@ -485,6 +488,10 @@ export function Preferences({
             v={theme.stage}
             set={(v) => set("stage", v as Theme["stage"])}
           />
+        </div>
+        <div className="prefrow lyric-global-pref">
+          <label htmlFor="global-lyric-delay">全局歌词校准</label>
+          <LyricCalibration player={player}/>
         </div>
         <div className="prefrow">
           <span>译文显示范围</span>

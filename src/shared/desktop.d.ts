@@ -81,12 +81,14 @@ export interface DesktopLyricsFrame {
   hasTrack: boolean;
   accent: string;
 }
-export type DesktopLyricsAction = 'toggle' | 'next';
+export interface DesktopLyricsOptions { opacity: number; clickThrough: boolean; }
+export type DesktopLyricsAction = 'toggle' | 'next' | 'settings';
 
 declare global {
   interface Window {
     lyricWindow?: {
       onFrame(callback: (frame: DesktopLyricsFrame) => void): () => void;
+      onOptions(callback: (options: DesktopLyricsOptions) => void): () => void;
       action(value: DesktopLyricsAction | 'show' | 'close'): void;
     };
     desktop?: {
@@ -94,6 +96,7 @@ declare global {
       finishSleepQuit(id: number, saved: boolean): Promise<void>;
       onSleepTimerExpired(callback: (event: {id: number; action: SleepAction}) => void): () => void;
       setDesktopLyricsOpen(open: boolean): Promise<boolean>;
+      desktopLyricsOptions(patch?: Partial<DesktopLyricsOptions>): Promise<DesktopLyricsOptions & {open: boolean}>;
       publishDesktopLyrics(frame: DesktopLyricsFrame): void;
       onDesktopLyricsVisible(callback: (visible: boolean) => void): () => void;
       onDesktopLyricsAction(callback: (action: DesktopLyricsAction) => void): () => void;

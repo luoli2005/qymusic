@@ -13,6 +13,7 @@ const modes = [
   ["lyric-motion", "note", "歌词演出"],
   ["vinyl", "disc", "唱片流光"],
   ["spectrum", "wave", "实时频谱"],
+  ["terrain", "terrain", "频谱地形"],
   ["galaxy", "sparkles", "星河粒子"],
   ["ripple", "ripples", "封面涟漪"],
   ["orbit", "orbit", "引力声场"],

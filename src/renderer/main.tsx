@@ -30,6 +30,7 @@ import { describeQQQuality, qqQualityLabel } from "./player/quality";
 import { isQQQualityPreference } from "../shared/playback";
 import { SleepTimer } from './SleepTimer';
 import { DesktopLyricsPublisher } from "./DesktopLyricsPublisher";
+import { DesktopLyricsControls, DesktopLyricsSettingsButton } from "./DesktopLyricsControls";
 import { Stage } from "./LyricsStage";
 import { LyricsWorkspace } from "./lyric-editor/Workspace";
 import { AccountLibrary } from "./account/AccountLibrary";
@@ -94,12 +95,15 @@ function App() {
   useEffect(() => {
     const desktop = window.desktop;
     if (!desktop?.onDesktopLyricsVisible) return;
-    const stopVisibility = desktop.onDesktopLyricsVisible(setDesktopLyricsOpen);
+    let received = false;
+    const stopVisibility = desktop.onDesktopLyricsVisible(value => { received = true; setDesktopLyricsOpen(value); });
+    void desktop.desktopLyricsOptions().then(value => { if (!received) setDesktopLyricsOpen(value.open); }).catch(() => {});
     const stopControls = desktop.onDesktopLyricsAction(action => {
       if (action === "toggle") getPlayer().togglePlayback();
       else if (action === "next") getPlayer().next();
+      else if (action === "settings") setDialog("desktop-lyrics");
     });
-    return () => { stopVisibility(); stopControls(); };
+    return () => { received = true; stopVisibility(); stopControls(); };
   }, []);
   function toggleDesktopLyrics() {
     void window.desktop?.setDesktopLyricsOpen(!desktopLyricsOpen).catch(() => notify("桌面歌词窗口未能打开"));
@@ -536,9 +540,9 @@ function App() {
           )}
         </div>
         <div className="side-bottom">
-          {window.desktop?.setDesktopLyricsOpen && <button className="nav" onClick={toggleDesktopLyrics} aria-pressed={desktopLyricsOpen}>
+          {window.desktop?.setDesktopLyricsOpen && <div className="lyric-window-nav"><button className="nav" onClick={toggleDesktopLyrics} aria-pressed={desktopLyricsOpen}>
             <Icon name="lyrics" /><span>桌面歌词</span>
-          </button>}
+          </button><DesktopLyricsSettingsButton show={() => setDialog("desktop-lyrics")}/></div>}
           <button className="nav" onClick={() => setDialog("verify")}>
             <Icon name="clock" />
             <span>播放记录</span>
@@ -1115,7 +1119,8 @@ function App() {
           p={p}
           track={p.current || playing}
           theme={theme}
-          desktopLyrics={window.desktop?.setDesktopLyricsOpen && <button onClick={toggleDesktopLyrics} aria-pressed={desktopLyricsOpen}>桌面歌词</button>}
+          desktopLyrics={window.desktop?.setDesktopLyricsOpen && <><button onClick={toggleDesktopLyrics} aria-pressed={desktopLyricsOpen}>桌面歌词</button>
+            <DesktopLyricsSettingsButton show={() => setDialog("desktop-lyrics")}/></>}
           appearance={() => setDialog("theme")}
           onSceneSettingsChange={patch => updateTheme(t => ({ ...t, ...patch }))}
           onViewChange={visualStage => updateTheme(t => ({ ...t, visualStage }))}
@@ -1167,8 +1172,10 @@ function App() {
           )}
         </Modal>
       )}
+      {dialog === "desktop-lyrics" && <DesktopLyricsControls open={desktopLyricsOpen} toggle={toggleDesktopLyrics} close={close}/>}
       {dialog === "theme" && (
         <Preferences
+          player={p}
           theme={theme}
           previewTrack={playing}
           coverStatus={cover.loading ? "loading" : cover.color ? "ready" : "unavailable"}

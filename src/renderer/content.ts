@@ -1,4 +1,6 @@
+import { terrainDefaults, readTerrainSettings } from "../shared/terrain";
 import { coverBackground, readStageBackground } from "../shared/stageBackground";
+import { readLyricRotation } from "../shared/lyricStyles";
 import type { TranslationScope } from "../shared/lyrics";
 import type { Track } from "./player";
 import { homeCamera, isLyricMotionStyle, isVisualStage, readCameraSettings, type StageScene } from "../shared/stage";
@@ -45,6 +47,7 @@ export type Theme = StageScene & {
 };
 export const defaultTheme: Theme = {
   ...coverBackground,
+  ...terrainDefaults,
   mode: "system",
   accent: "peach",
   followCover: false,
@@ -71,6 +74,7 @@ export function readTheme(value: unknown): Theme {
   return {
     ...coverBackground,
     ...readStageBackground(o),
+    ...terrainDefaults, ...readTerrainSettings(o),
     mode: o.mode === "light" || o.mode === "dark" ? o.mode : "system",
     accent: o.accent === "mint" || o.accent === "violet" ? o.accent : "peach",
     followCover: o.followCover === true,
@@ -79,6 +83,7 @@ export function readTheme(value: unknown): Theme {
     stage: o.stage === "center" || o.stage === "cinema" ? o.stage : "side",
     visualStage: isVisualStage(o.visualStage) ? o.visualStage : "lyrics",
     lyricMotionStyle: isLyricMotionStyle(o.lyricMotionStyle) ? o.lyricMotionStyle : "fireworks",
+    ...readLyricRotation(o),
     cameraMode: "auto",
     ...homeCamera,
     ...readCameraSettings(o),

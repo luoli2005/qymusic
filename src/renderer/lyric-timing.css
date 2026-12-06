@@ -20,3 +20,8 @@
 .lyric-timing input { width: clamp(5rem, 14vw, 12rem); accent-color: var(--stage-focus); }
 .lyric-timing output { width: 5rem; text-align: center; color: var(--stage-muted); font-variant-numeric: tabular-nums; }
 .lyric-timing :focus-visible { outline: 2px solid var(--stage-focus); outline-offset: 2px; }
+.lyric-timing select { background: var(--stage-bg); color: inherit; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: .3rem; padding: .25rem; font: inherit; }
+.lyric-delay-total { color: var(--stage-muted); border-inline-start: 1px solid color-mix(in srgb, currentColor 25%, transparent); padding-inline-start: .6rem; font-variant-numeric: tabular-nums; }
+.lyric-global-pref .lyric-timing { max-width: 100%; background: transparent; color: inherit; border: 0; gap: .25rem; padding: 0; }
+.lyric-global-pref .lyric-timing input { width: clamp(4rem, 10vw, 8rem); accent-color: var(--accent); }
+.lyric-global-pref .lyric-timing output { color: var(--muted); }

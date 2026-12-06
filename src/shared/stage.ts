@@ -1,10 +1,9 @@
+import { readTerrainSettings, type TerrainSettings } from "./terrain.ts";
 import { readStageBackground, type StageBackground } from "./stageBackground.ts";
-export const visualStages = ['lyrics', 'lyric-motion', 'vinyl', 'spectrum', 'galaxy', 'ripple', 'orbit'] as const;
+export const visualStages = ['lyrics', 'lyric-motion', 'vinyl', 'spectrum', 'galaxy', 'ripple', 'orbit', 'terrain'] as const;
 export type VisualStage = typeof visualStages[number];
-export type LyricMotionStyle = 'fireworks' | 'dial' | 'dialogue';
-export function isLyricMotionStyle(value: unknown): value is LyricMotionStyle {
-  return value === 'fireworks' || value === 'dial' || value === 'dialogue';
-}
+import { isLyricMotionStyle, type LyricMotionStyle, type LyricRotation } from './lyricStyles.ts';
+export { isLyricMotionStyle, type LyricMotionStyle } from './lyricStyles.ts';
 export type CameraMode = 'fixed' | 'auto' | 'free';
 export interface CameraPose {
   cameraYaw: number;
@@ -30,7 +29,7 @@ export function readCameraSettings(value: Record<string, unknown> | StageScene) 
   }
   return settings;
 }
-export interface StageScene extends Partial<CameraPose>, Partial<StageBackground> {
+export interface StageScene extends Partial<CameraPose>, Partial<StageBackground>, Partial<TerrainSettings>, LyricRotation {
   cameraMode?: CameraMode;
   visualStage: VisualStage;
   sceneDensity: number;
@@ -44,7 +43,7 @@ export function isVisualStage(value: unknown): value is VisualStage {
 
 export function stageSnapshot(scene: StageScene): StageScene {
   const { visualStage, sceneDensity, sceneIntensity } = scene;
-  return { visualStage, sceneDensity, sceneIntensity, ...readCameraSettings(scene), ...readStageBackground(scene),
+  return { visualStage, sceneDensity, sceneIntensity, ...readCameraSettings(scene), ...readStageBackground(scene), ...readTerrainSettings(scene),
     ...(isLyricMotionStyle(scene.lyricMotionStyle) && {lyricMotionStyle: scene.lyricMotionStyle}) };
 }
 

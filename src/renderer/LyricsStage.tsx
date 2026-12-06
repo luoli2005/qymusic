@@ -1,18 +1,20 @@
+import { TerrainStage } from "./terrain/TerrainStage";
 import { StageBackgroundLayer, StageBackgroundSettings } from "./StageBackground";
 import type { StageBackground } from "../shared/stageBackground";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon, ToolButton } from "./icons";
 import { time, type Theme } from "./content";
 import { Cover, type Player } from "./panels";
-import { cinemaLyrics, lyricDelayMs, lyricPositionAt, lyricSeekPosition, maxLyricDelayMs, lyricInterlude } from "../shared/lyrics";
+import { cinemaLyrics, lyricDelays, lyricPositionAt, lyricSeekPosition, lyricInterlude } from "../shared/lyrics";
 import { Interlude, LyricReader, TimedLyricText, useActiveLyric } from "./stage-lyrics";
 import type { Track } from "./player";
-import "./lyric-timing.css";
+import { LyricCalibration } from "./LyricCalibration";
 
 import { useLyrics } from "./useLyrics";
 import { StageModes, SpectrumStage, VinylStage } from "./VisualStage";
 import { OrbitStage } from "./OrbitStage";
 import { LyricShow } from "./lyric-motion/LyricShow";
+import { styleForRecording } from "../shared/lyricStyles";
 import { FieldStage } from "./stage-fields";
 import { readTrackStage, stageSnapshot, type StageScene } from "../shared/stage";
 import { TrackStagePin } from "./TrackStagePin";
@@ -38,7 +40,7 @@ export function Stage({
   const [backgroundDraft, previewBackground] = useState<Partial<StageBackground>>({});
   useEffect(() => previewBackground({}), [track.id]);
   const pinned = readTrackStage(track.stageScene);
-  const theme = pinned ? { ...globalTheme, ...pinned } : globalTheme;
+  const theme = pinned ? { ...globalTheme, ...pinned, lyricStyleRotation: false } : globalTheme;
   function saveTrackStage(stageScene: StageScene | undefined) {
     p.addTracks([{ ...track, stageScene }]);
   }
@@ -51,11 +53,8 @@ export function Stage({
     else onSceneSettingsChange(patch);
   }
   const { lines, status, source: lyricSource, retry } = useLyrics(track);
-  const savedDelay = lyricDelayMs(track.lyricDelayMs);
   const [showTiming, setShowTiming] = useState(false);
-  const [dragDelay, setDragDelay] = useState<number | null>(null);
-  const dragging = useRef(false);
-  const delay = dragDelay ?? savedDelay;
+  const delay = lyricDelays(p, track).total;
   const readPosition = useCallback(() => lyricPositionAt(p.readPlaybackPosition(), delay), [p.readPlaybackPosition, delay]);
   const playing = p.status === "playing";
   const showLyrics = theme.visualStage === "lyrics";
@@ -66,14 +65,6 @@ export function Stage({
   const translated = lines.some(line => line.translation);
   const duration = p.duration || track.duration || 0;
   const nextPosition = cue?.next ? lyricSeekPosition(cue.next.time, delay, duration) : null;
-  const delayLabel = delay === 0 ? "原始时间" : (delay < 0 ? "提前 " : "延后 ") + (Math.abs(delay) / 1000).toFixed(1) + " 秒";
-  function saveDelay(value: number) {
-    const next = lyricDelayMs(value);
-    dragging.current = false;
-    setDragDelay(null);
-    if (next !== savedDelay) p.addTracks([{ ...track, lyricDelayMs: next }]);
-  }
-
   return (
     <section className={"stage " + theme.stage + " palette-" + theme.stagePalette}
       data-playing={playing} data-view={theme.visualStage} aria-label="沉浸播放"
@@ -98,30 +89,16 @@ export function Stage({
       </header>
       <div className="track-stage-choices">
         <StageModes view={theme.visualStage} onChange={changeView}/>
-        <TrackStagePin pinned={!!pinned} toggle={() => saveTrackStage(pinned ? undefined : stageSnapshot(globalTheme))}/>
+        <TrackStagePin pinned={!!pinned} toggle={() => saveTrackStage(pinned ? undefined :
+          stageSnapshot({ ...globalTheme, lyricMotionStyle: styleForRecording(track.id, globalTheme) }))}/>
       </div>
-      {showTiming && status === "ready" && <div className="lyric-timing" id="song-lyric-timing" role="group" aria-label="本曲歌词校准">
-        <label htmlFor="song-lyric-delay">本曲歌词</label>
-        <button aria-label="歌词提前 0.1 秒" disabled={delay <= -maxLyricDelayMs} onClick={() => saveDelay(delay - 100)}>提前</button>
-        <input id="song-lyric-delay" type="range" min={-maxLyricDelayMs} max={maxLyricDelayMs} step={100}
-          value={delay} aria-valuetext={delayLabel}
-          onPointerDown={() => { dragging.current = true; }}
-          onChange={event => {
-            const value = event.currentTarget.valueAsNumber;
-            if (dragging.current) setDragDelay(value);
-            else saveDelay(value);
-          }}
-          onPointerUp={event => saveDelay(event.currentTarget.valueAsNumber)}
-          onPointerCancel={() => { dragging.current = false; setDragDelay(null); }}
-          onBlur={event => { if (dragging.current) saveDelay(event.currentTarget.valueAsNumber); }}/>
-        <button aria-label="歌词延后 0.1 秒" disabled={delay >= maxLyricDelayMs} onClick={() => saveDelay(delay + 100)}>延后</button>
-        <output htmlFor="song-lyric-delay">{delayLabel}</output>
-        <button disabled={!delay} onClick={() => saveDelay(0)}>重置</button>
-      </div>}
+      {showTiming && status === "ready" && <LyricCalibration key={track.id} player={p} track={track}/>}
       {theme.visualStage === "lyric-motion" ?
         <LyricShow track={track} theme={theme} lines={lines} status={status} current={current} gap={gap}
           source={lyricSource} readPosition={readPosition} playing={playing} delay={delay} duration={duration}
-          onSeek={seekable ? p.seek : undefined} onStyle={lyricMotionStyle => changeSettings({lyricMotionStyle})}/> :
+          onSeek={seekable ? p.seek : undefined} onStyle={lyricMotionStyle => changeSettings({lyricMotionStyle, lyricStyleRotation: false})}
+          onRotation={pinned ? undefined : onSceneSettingsChange}/> :
+        theme.visualStage === "terrain" ? <TerrainStage key={track.id} track={track} p={p} theme={theme} onSettingsChange={changeSettings}/> :
         theme.visualStage === "orbit" ?
         <OrbitStage key={track.id} track={track} p={p} theme={theme} onSettingsChange={changeSettings}/> :
         theme.visualStage === "galaxy" || theme.visualStage === "ripple" ?

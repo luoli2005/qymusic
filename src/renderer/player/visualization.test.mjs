@@ -7,6 +7,7 @@ function installContext(t) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'AudioContext');
   class Context {
     state = 'running';
+    sampleRate = 48000;
     constructor() { contexts.push(this); }
     createAnalyser() {
       return this.analyser = {
@@ -44,6 +45,7 @@ test('visual analysis reuses real buffers, reports unavailable states, and relea
   visual.setEnabled(true);
   visual.setEnabled(true);
   const frame = visual.read();
+  assert.equal(frame.sampleRate,48000);
   assert.equal(frame.spectrum.length, 512);
   assert.equal(frame.waveform.length, 1024);
   assert.deepEqual([frame.spectrum[0], frame.waveform[0]], [37, 143]);

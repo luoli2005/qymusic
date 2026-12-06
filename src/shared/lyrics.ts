@@ -12,6 +12,20 @@ export function lyricDelayMs(value: unknown): number {
   return Math.max(-maxLyricDelayMs, Math.min(maxLyricDelayMs, Math.round(value)));
 }
 
+export interface LyricDelayPreview {
+  /** A null recording ID previews the global setting. */
+  trackId: string | null;
+  delayMs: number;
+}
+
+export function lyricDelays(player: {globalLyricDelayMs: number; lyricDelayPreview: LyricDelayPreview | null},
+  track?: {id: string; lyricDelayMs?: number} | null) {
+  const preview = player.lyricDelayPreview;
+  const global = lyricDelayMs(preview?.trackId === null ? preview.delayMs : player.globalLyricDelayMs);
+  const recording = lyricDelayMs(preview && preview.trackId === track?.id ? preview.delayMs : track?.lyricDelayMs);
+  return {global, recording, total: global + recording};
+}
+
 export function lyricPositionAt(mediaTime: number, delayMs: number) {
   return (Math.round(mediaTime * 1000) - delayMs) / 1000;
 }

@@ -1,4 +1,4 @@
-export type VisualFrame = { spectrum: Uint8Array<ArrayBuffer>; waveform: Uint8Array<ArrayBuffer> };
+export type VisualFrame = { sampleRate: number; spectrum: Uint8Array<ArrayBuffer>; waveform: Uint8Array<ArrayBuffer> };
 type CapturableAudio = HTMLAudioElement & { captureStream?: () => MediaStream };
 
 export class PlaybackVisualization {
@@ -49,7 +49,7 @@ export class PlaybackVisualization {
       analyser.smoothingTimeConstant = 0.72;
       this.source = context.createMediaStreamSource(stream);
       this.source.connect(analyser);
-      this.frame = { spectrum: new Uint8Array(analyser.frequencyBinCount), waveform: new Uint8Array(analyser.fftSize) };
+      this.frame = { sampleRate: context.sampleRate, spectrum: new Uint8Array(analyser.frequencyBinCount), waveform: new Uint8Array(analyser.fftSize) };
       if (context.state === "suspended") void context.resume().catch(() => {
         if (this.context === context) this.release();
       });

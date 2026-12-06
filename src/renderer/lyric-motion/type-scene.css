@@ -1,0 +1,78 @@
+.lyshow-style-tools { position: relative; display: flex; gap: 8px; align-items: center; z-index: 2; }
+.lyshow-rotation { color: var(--stage-text); font: 12px/1.4 system-ui, sans-serif; }
+.lyshow-rotation summary { padding: 5px 9px; cursor: pointer; }
+.lyshow-rotation summary[data-on=true] { color: var(--stage-focus); }
+.lyshow-rotation-menu { position: absolute; inset-inline-end: 0; z-index: 4; margin-top: 6px; padding: 12px 15px; width: max-content; color: #f3ece2; border: 1px solid #797566; border-radius: 10px; background: #242729; box-shadow: 0 6px 20px #080b1073; }
+.lyshow-rotation label { display: flex; align-items: center; gap: 8px; cursor: pointer; padding-block: 3px; }
+.lyshow-rotation input { accent-color: #f4c180; }
+.lyshow-rotation fieldset { display: grid; grid-template-columns: repeat(2, auto); gap: 2px 10px; border: 0; border-top: 1px solid #585b5a; margin: 7px 0 0; padding: 4px 0 0; }
+.lyshow-rotation legend { color: #c8c8bf; margin-inline-start: -2px; padding-inline: 2px 6px; }
+
+.shell .stage:has(.lyshow[data-style=tilt]) {
+  --stage-focus: #ffb991; --stage-text: #fff4da; --stage-muted: #e4c8bb;
+  background: radial-gradient(ellipse at 87% 81%, #623c3e, transparent 59%), linear-gradient(123deg, #261e27 10%, #49313a 74%, #38262f);
+}
+.shell .stage:has(.lyshow[data-style=steps]) {
+  --stage-focus: #a2f0db; --stage-text: #e7f1e9; --stage-muted: #b0cdc8;
+  background: radial-gradient(ellipse at 17% 100%, #244a53, transparent 70%), linear-gradient(123deg, #132528, #18303a 65%, #17282d);
+}
+.lyshow:is([data-style=tilt], [data-style=steps]) { container-type: size; }
+.lyshow:is([data-style=tilt], [data-style=steps]) .lyshow-caption {
+  flex: 1; align-content: safe center; margin: 0; padding: 10px clamp(10px, 4%, 58px); text-align: start;
+}
+.lyshow:is([data-style=tilt], [data-style=steps]) .lyshow-next { justify-self: start; text-align: start; }
+.lyshow:is([data-style=tilt], [data-style=steps]) .lyshow-current .verse-translation {
+  font-family: system-ui, sans-serif; font-size: clamp(15px, min(2.2cqw, 5cqh), 32px); margin-top: .6em;
+}
+.type-composition { position: relative; min-width: 0; }
+.type-row { min-width: 0; }
+.type-row-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.type-kinetic { white-space: pre; }
+.type-row[data-phase=waiting] { opacity: .63; }
+.type-mark { text-decoration: underline; text-underline-offset: .12em; }
+.type-singing { color: var(--stage-focus); text-decoration: underline; text-decoration-thickness: .04em; text-underline-offset: .14em; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .motion .type-singing { color: transparent; text-decoration: none; background: linear-gradient(to right, var(--stage-focus) var(--fill), var(--stage-text) var(--fill)); background-clip: text; }
+  .motion .type-composition:dir(rtl) .type-singing { background-image: linear-gradient(to left, var(--stage-focus) var(--fill), var(--stage-text) var(--fill)); }
+  .motion .type-kinetic .type-singing { position: relative; top: var(--lift, 0); }
+}
+.lyshow[data-style=tilt] .type-composition { border-inline-start: 2px solid #f8c1a05e; padding-inline-start: clamp(12px, 2.3cqw, 36px); }
+.lyshow[data-style=tilt] .type-row {
+  --size: clamp(25px, min(7.8cqw, 17cqh), 116px);
+  font: 800 calc(var(--size) * var(--fit))/.99 "Helvetica Neue", "PingFang SC", system-ui, sans-serif;
+  letter-spacing: -.045em; padding: .06em .17em; margin-inline-start: calc(var(--row) * 2.3%);
+}
+.lyshow[data-style=tilt] .type-row:nth-child(even) {
+  font-family: Baskerville, Georgia, "Songti SC", serif; font-style: italic; font-weight: 600;
+  letter-spacing: -.022em; color: #ffd6b2; transform: skewX(-5deg);
+}
+.lyshow[data-style=tilt] .type-row[data-phase=active] { border-inline-start: 4px solid var(--stage-focus); }
+.lyshow[data-style=tilt] .type-row:not([data-phase=active]) { border-inline-start: 4px solid transparent; }
+.lyshow[data-style=tilt] .type-sung { color: #ffccad; }
+.lyshow[data-style=steps] .type-composition {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  align-items: center; gap: clamp(9px, 2.2cqh, 23px) 4%; padding: .1em 3%;
+}
+.lyshow[data-style=steps] .type-composition:is([data-rows="2"], [data-rows="3"], [data-rows="4"]) { grid-template-rows: repeat(2, auto); }
+.lyshow[data-style=steps] .type-composition:is([data-rows="5"], [data-rows="6"]) { grid-template-rows: repeat(3, auto); }
+.lyshow[data-style=steps] .type-row {
+  --size: clamp(25px, min(5.5cqw, 12cqh), 85px);
+  position: relative; margin-inline-start: calc(var(--row) * 2.7%); padding: .12em .25em .1em;
+  border-inline-start: 1px solid #87bcb469;
+  font: 500 calc(var(--size) * var(--fit))/1.06 Baskerville, "Songti SC", Georgia, serif; letter-spacing: -.02em;
+}
+.lyshow[data-style=steps] .type-row::before, .lyshow[data-style=steps] .type-row::after {
+  content: ""; position: absolute; background: #86ada593; pointer-events: none;
+}
+.lyshow[data-style=steps] .type-row::before { width: .28em; height: 1px; inset-block-end: 0; inset-inline-start: 0; }
+.lyshow[data-style=steps] .type-row::after { width: 4px; height: 4px; border-radius: 50%; inset-block-start: -1px; inset-inline-start: -2.5px; }
+.lyshow[data-style=steps] .type-row[data-phase=active] { border-color: var(--stage-focus); }
+.lyshow[data-style=steps] .type-row[data-phase=active]::after { background: var(--stage-focus); box-shadow: 0 0 8px #9dffe3; }
+.lyshow[data-style=steps] .type-sung { color: #a1d7c6; }
+@media (prefers-reduced-motion: no-preference) {
+  .motion .lyshow[data-style=steps] .type-singing { text-shadow: 0 0 calc(7px * var(--pulse)) #a3e5cd65; }
+}
+@media (max-width: 640px) {
+  .lyshow-tools { flex-wrap: wrap; }
+  .lyshow-style-tools { flex-wrap: wrap; }
+}
