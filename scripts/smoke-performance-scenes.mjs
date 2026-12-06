@@ -75,9 +75,32 @@ export async function checkPerformanceScenes({click, evaluate, until, emulateMot
   await until('translation hides independently of animated words',()=>evaluate('!'+subtitles+' && !!'+active));
   await click('译文','.stage-options');
   await until('translation can be restored',()=>evaluate(subtitles+"?.textContent==='Fold a paper boat'"));
+  const focus = () => evaluate(`(() => {
+    const word = ${field}?.querySelector('.mindscape-word[data-word-index="1"]');
+    if (!word) return null;
+    const filter = getComputedStyle(word).filter;
+    return {phase: word.dataset.phase, blur: Number(filter.match(/blur\\(([\\d.]+)px\\)/)?.[1] ?? 0)};
+  })()`);
   await seek(.3);
+  const waiting = await until('upcoming word is softly out of focus',async()=>{
+    const word = await focus();
+    return word?.phase === 'waiting' && word.blur > .3 && word;
+  });
+  await wait(160);
+  assert.deepEqual(await focus(),waiting,'A paused word holds its focus');
+  await seek(1);
+  await until('seeking near the onset focuses the upcoming word',async()=>{
+    const word = await focus();
+    return word?.phase === 'waiting' && word.blur > 0 && word.blur < waiting.blur;
+  });
+  await seek(.3);
+  await until('seeking back reproduces the original focus',async()=>(await focus())?.blur === waiting.blur);
+  await emulateMotion('reduce');
+  await until('reduced motion keeps upcoming letters sharp',async()=>(await focus())?.blur === 0);
+  await emulateMotion('no-preference');
   await click('播放','.stage-transport');
   await until('live playback advances to the second timed token',()=>evaluate(active+"?.textContent==='纸船' && navigator.mediaSession.playbackState==='playing'"));
+  assert.equal((await focus()).blur,0,'Sung words render in focus');
   const firstFill = await fill();
   await until('visible word fill progresses with audio time',async()=>
     await evaluate(active+"?.textContent==='纸船'") && await fill()>firstFill+1);

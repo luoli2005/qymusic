@@ -21,7 +21,9 @@ function WordLayer({words, placements, readPosition, playing, motion, line, next
     {words.map((word, i) => {
       const p = placements[i];
       const pose = mindscapeWordPose(word, t, motion && !flow);
-      const style: CSSProperties = p ? {
+      const blur = p ? Math.min(6, p.size * .085) * pose.defocus : 0;
+      const style: CSSProperties & {'--mindscape-word-focus'?: string} = p ? {
+        '--mindscape-word-focus': blur >= .01 ? 'blur(' + blur.toFixed(2) + 'px)' : undefined,
         left: p.x, top: p.y, fontSize: p.size, opacity: pose.opacity,
         transform: 'translate(-50%, -50%) translate(' + (pose.offset * p.direction).toFixed(3) + 'em,' +
           pose.offset.toFixed(3) + 'em) rotate(' + (motion ? p.angle : 0).toFixed(2) + 'deg) scale(' + pose.scale.toFixed(4) + ')',

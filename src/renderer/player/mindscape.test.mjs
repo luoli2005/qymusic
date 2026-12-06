@@ -40,6 +40,21 @@ test('plain lines, start-only words and separate whitespace tokens preserve sour
   assert.equal(mindscapeWordPose(words[1],21,true).phase,'active');
 });
 
+test('waiting words come into focus at the sung onset and seek back to the same blur on the media clock', () => {
+  const word = mindscapeWords(line)[1];
+  const focusAt = (position, motion = true) => mindscapeWordPose(word, position, motion).defocus;
+  assert.equal(focusAt(word.time - 2), 1);
+  const midway = focusAt(word.time - .19);
+  const near = focusAt(word.time - .04);
+  assert.ok(Math.abs(midway - .5) < 1e-10);
+  assert.ok(near > 0 && near < midway);
+  assert.equal(focusAt(word.time), 0);
+  assert.equal(focusAt(word.time + .1), 0);
+  assert.equal(focusAt(word.endTime), 0);
+  assert.equal(focusAt(word.time - .19), midway);
+  assert.equal(focusAt(word.time - 1, false), 0);
+});
+
 test('measured bilingual word boxes stay within the field and never collide at maximum pop, including RTL', () => {
   const words = mindscapeWords(line);
   for (const [width,height,scale,leading] of [[1280,470,1,1.1],[645,210,1,1.6],[370,170,1.5,2]]) {

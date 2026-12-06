@@ -34,6 +34,11 @@
   position: absolute; display: block; width: max-content; white-space: pre; transform-origin: center; will-change: transform;
 }
 .mindscape-ink { color: var(--lyric-base, var(--stage-text)); }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) {
+  .mindscape-words[data-layout=placed] .mindscape-word[data-phase=waiting] {
+    filter: var(--mindscape-word-focus, none);
+  }
+}
 .mindscape-word[data-phase=active] { z-index: 1; }
 .mindscape-word[data-phase=active] .mindscape-ink { color: var(--lyric-highlight, var(--stage-focus)); }
 @media (forced-colors: none) {

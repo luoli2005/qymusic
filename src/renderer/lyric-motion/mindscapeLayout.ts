@@ -30,13 +30,16 @@ export function mindscapeWordPose(word: MindscapeWord, at: number, motion: boole
   const timed = word.endTime !== undefined && word.endTime > word.time;
   const fill = phase === 'active' && timed ? clamp((at - word.time) / (end - word.time)) : phase === 'waiting' ? 0 : 1;
   const approach = 1 - clamp((word.time - at) / .38);
+  // Read focus from the media clock so a paused seek produces the same crisp edge as playback.
+  const waiting = motion && phase === 'waiting' ? 1 - approach : 0;
+  const defocus = waiting * waiting * (3 - 2 * waiting);
   const rise = Math.sin(Math.PI * Math.min(1, (at - word.time) / Math.min(.34, (end - word.time) || .34)));
   const drift = phase === 'passed' ? clamp((at - end) / .95) ** 1.3 : 0;
   const scale = !motion ? 1 : phase === 'active' ? 1 + .30 * rise :
     phase === 'passed' ? 1 - drift * .10 : .76 + approach * .24;
   const offset = !motion ? 0 : phase === 'waiting' ? (1 - approach) * .18 : -drift * .16;
   const opacity = phase === 'active' ? 1 : phase === 'passed' ? .90 - .43 * drift : .42 + .27 * approach;
-  return {phase, fill, scale, offset, opacity};
+  return {phase, fill, scale, offset, opacity, defocus};
 }
 
 export type MindscapePlacement = {
