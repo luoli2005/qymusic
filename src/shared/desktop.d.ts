@@ -58,6 +58,17 @@ interface PlatformRecording {
   tracks?: (Omit<PlatformRecording, 'tracks' | 'kind' | 'title'> & { kind: 'song'; title: string })[];
 }
 
+export interface PlaylistFilePreview {
+  name: string;
+  format: 'json' | 'm3u';
+  favorite: boolean;
+  total: number;
+  tracks: Track[];
+  duplicates: number;
+  issues: Record<string, number>;
+  examples: {name: string; reason: string}[];
+}
+
 export interface DesktopLyricsFrame {
   title: string;
   artist: string;
@@ -90,6 +101,8 @@ declare global {
       pickStageBackground(): Promise<string | null>;
       musicFolders(input: FolderAction): Promise<FolderSnapshot>;
       pickAudioFiles(): Promise<Track[]>;
+      openPlaylistFile(): Promise<PlaylistFilePreview | null>;
+      savePlaylistFile(input: {id: string; format: 'json' | 'm3u' | 'm3u8'}): Promise<{exported: number; skipped: number} | null>;
       exportReport(report: string): Promise<boolean>;
       loadLibraryState(): string | null;
       saveLibraryState(json: string): Promise<boolean>;

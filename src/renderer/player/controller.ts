@@ -973,6 +973,47 @@ export class PlayerController {
     return id;
   };
 
+  importPlaylistFile = (name: string, destination: string, tracks: Track[]) => {
+    const { library, favorites, playlists } = this.state;
+    const favorite = destination === 'favorites';
+    const existing = playlists.find(p => p.id === destination);
+    if (!name.trim() || (destination && !favorite && !existing)) throw Error('目标歌单已不存在');
+    const known = new Map(library.map(t => [t.id, t]));
+    // Resolve older platform imports whose device-local key predates the provider-prefixed ID.
+    for (const t of library) {
+      if (t.origin !== 'qq' && t.origin !== 'netease') continue;
+      const id = platformSongId(t);
+      if (id && !known.has(t.origin + ':' + id)) known.set(t.origin + ':' + id, t);
+    }
+    const before = favorite ? favorites : existing?.trackIds ?? [];
+    const seen = new Set(before), added: string[] = [], newTracks: Track[] = [];
+    let missing = 0;
+    for (const candidate of tracks) {
+      const found = known.get(candidate.id);
+      if (!found && candidate.origin !== 'qq' && candidate.origin !== 'netease') { missing++; continue; }
+      const t = found ?? candidate;
+      if (seen.has(t.id)) continue;
+      seen.add(t.id);
+      added.push(t.id);
+      if (!found) { newTracks.push(t); known.set(t.id, t); }
+    }
+    if (tracks.length && missing === tracks.length) throw Error('可匹配的本地文件已移出曲库，请重新选择歌单文件');
+    const id = destination || crypto.randomUUID();
+    if (!added.length && destination) return { id, added: 0, missing };
+    const trackIds = [...before, ...added];
+    const patch: Partial<PlayerState> = { library: [...library, ...newTracks] };
+    if (favorite) patch.favorites = trackIds;
+    else if (!existing) patch.playlists = [...playlists, { id, name: name.trim().slice(0, 70), trackIds }];
+    else {
+      const origin = existing.origin ? { ...existing.origin,
+        manualTrackIds: [...new Set([...(existing.origin.manualTrackIds ?? []), ...added])],
+        excludedTrackIds: existing.origin.excludedTrackIds?.filter(key => !seen.has(key)) } : undefined;
+      patch.playlists = playlists.map(p => p.id === id ? { ...p, trackIds, ...(origin && {origin}) } : p);
+    }
+    this.update(patch, true);
+    return { id, added: added.length, missing };
+  };
+
   renamePlaylist = (id: string, name: string): void => {
     if (name.trim()) this.update({ playlists: this.state.playlists.map(p => p.id === id ? { ...p, name: name.trim() } : p) }, true);
   };

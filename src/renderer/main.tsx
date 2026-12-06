@@ -23,6 +23,7 @@ import {
 } from "./panels";
 import "./style.css";
 import { CatalogSearch } from "./CatalogSearch";
+import { PlaylistFileDialog } from "./PlaylistFileDialog";
 import { PlaylistDestination } from "./LibrarySelection";
 import { platformSongId } from "./player/controller";
 import { describeQQQuality, qqQualityLabel } from "./player/quality";
@@ -475,6 +476,7 @@ function App() {
     <div className="navgroup lists">
       <div className="grouprow">
         <span className="grouptext">歌单</span>
+        <button className="textbutton" onClick={() => setDialog("playlist-file-import")}>导入歌单</button>
         <ToolButton
           name="add"
           label="新建歌单"
@@ -679,6 +681,9 @@ function App() {
               {query.trim() && <button className="textbutton" onClick={() => {
                 const term = query.trim(); change("catalog"); setCatalogSeed(term);
               }}>去平台搜「{query.trim().slice(0, 18)}」<Icon name="chevron" size={14}/></button>}
+              {(playlist || page === "favorites") && !query && (
+                <button className="textbutton" onClick={() => setDialog("playlist-file-export")}>导出歌单</button>
+              )}
               {playlist && (
                 <ToolButton
                   name="more"
@@ -1314,6 +1319,9 @@ function App() {
           onCreate={() => create(dialog === "batch-assign" ? selectedIds : [rowAction!.id])}
         />
       )}
+      {(dialog === "playlist-file-import" || dialog === "playlist-file-export") &&
+        <PlaylistFileDialog mode={dialog === "playlist-file-import" ? "import" : "export"} page={page} onClose={close}
+          onFinish={(id, message) => { close(); change(id); notify(message); }}/> }
       {dialog === "name" && (
         <Modal
           title={nameMode === "rename" ? "重命名歌单" : "新建歌单"}

@@ -25,6 +25,8 @@ contextBridge.exposeInMainWorld('desktop', {
   musicFolders: input => ipcRenderer.invoke(channels.musicFolders,input),
   pickAudioFiles: () => ipcRenderer.invoke(channels.musicPickFiles),
   systemInfo: () => ipcRenderer.invoke(channels.musicSystemInfo),
+  openPlaylistFile: () => ipcRenderer.invoke(channels.playlistOpenFile),
+  savePlaylistFile: (input) => ipcRenderer.invoke(channels.playlistSaveFile, input),
   exportReport: (report) => ipcRenderer.invoke(channels.musicExport, report),
   loadLibraryState: () => ipcRenderer.sendSync(channels.musicLibraryRead),
   saveLibraryState: (json) => ipcRenderer.invoke(channels.musicLibraryWrite, json),

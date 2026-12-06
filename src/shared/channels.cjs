@@ -13,6 +13,8 @@ module.exports = Object.freeze({
   musicPickFiles: 'music:pick-files',
   musicSystemInfo: 'music:system-info',
   musicExport: 'music:export',
+  playlistOpenFile: 'playlist:open-file',
+  playlistSaveFile: 'playlist:save-file',
   musicLibraryRead: 'music:library-read',
   musicLibraryWrite: 'music:library-write',
   musicResolveAudio: 'music:resolve-audio',

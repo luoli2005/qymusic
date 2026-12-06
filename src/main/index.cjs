@@ -114,6 +114,7 @@ function createWindow() {
 }
 
 function installHandlers() {
+  require('./playlist-file-io.cjs').registerPlaylistFiles({ ipc: localIPC, dialog, window: () => mainWindow, library });
   const sleep = createSleepTimer({
     notify: event => {
       const contents = mainWindow?.webContents;
