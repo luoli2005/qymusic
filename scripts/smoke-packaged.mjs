@@ -211,7 +211,7 @@ try {
     }
   }
   await click('返回曲库');
-  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: demo playback, queue crossfade controls, desktop lyrics, saved lyric edits, translation scope and three audio-reactive scenes.`);
+  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: playback, crossfade controls, floating and edited lyrics, translations, fireworks, dial, dialogue and three audio-reactive scenes.`);
 } finally {
   app.kill();
   const exited=await Promise.race([stopped.then(()=>true),wait(3000,false,{ref:false})]);
