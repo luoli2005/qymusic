@@ -1,7 +1,10 @@
-async function readTrackTags(track, filePath) {
+async function readTrackTags(track, filePath, opened) {
   try {
-    const { parseFile, TimestampFormat } = await import('music-metadata');
-    const { common, format } = await parseFile(filePath, { duration: true, skipCovers: true });
+    const { parseFile, parseStream, TimestampFormat } = await import('music-metadata');
+    const options = { duration: true, skipCovers: true };
+    const { common, format } = opened
+      ? await parseStream(opened.stream, {path:filePath, size:opened.size}, options)
+      : await parseFile(filePath, options);
     const lyricTag = common.lyrics?.find((tag) =>
       tag.timeStampFormat === TimestampFormat.milliseconds && tag.syncText?.length
     );
@@ -15,7 +18,7 @@ async function readTrackTags(track, filePath) {
       duration: Number.isFinite(format.duration) ? format.duration : undefined,
       ...(Number.isFinite(format.bitrate) && format.bitrate > 0 && { bitrate: Math.round(format.bitrate) }),
       ...(format.codec && { codec: format.codec }),
-      lyrics,
+      lyrics, ...(lyrics?.length && {lyricSource:'embedded'}),
     };
   } catch {
     // Browsers may still decode files with incomplete tags.

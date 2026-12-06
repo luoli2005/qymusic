@@ -1,5 +1,6 @@
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const { createMusicFolders } = require('./music-folders.cjs');
 const { randomUUID } = require('node:crypto');
 
 const audioTypes = new Map([
@@ -37,12 +38,17 @@ function openLibrary(filename) {
   const backgroundPath = db.prepare('SELECT path FROM stage_background_files WHERE id = ?');
   const readState = db.prepare('SELECT json FROM library WHERE id = 1');
   const writeState = db.prepare('INSERT INTO library(id, json) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET json = excluded.json');
+  const folders = createMusicFolders(db, audioTypes);
   return {
+    folders,
     grant(filePath) {
       const parsed = path.parse(filePath);
       if (!path.isAbsolute(filePath) || !audioTypes.has(parsed.ext.slice(1).toLowerCase())) return null;
-      addFile.run(randomUUID(), filePath);
+      const known = folders.findManualGrant(filePath);
+      if (known && getPath.get(known) && !getId.get(filePath)) db.prepare('UPDATE selected_files SET path=? WHERE id=?').run(filePath,known);
+      else addFile.run(known || randomUUID(), filePath);
       const { id } = getId.get(filePath);
+      folders.rememberManual(id,filePath);
       return { id: 'local:' + id, title: parsed.name, artist: '未知艺人', url: 'qymedia://track/' + id, origin: 'local' };
     },
     grantBackground(filePath) {
@@ -52,7 +58,11 @@ function openLibrary(filename) {
       return mime.split('/')[0] + ':' + backgroundId.get(filePath).id;
     },
     resolveBackground(id) { return backgroundPath.get(id)?.path; },
-    resolveFile(id) { return getPath.get(id)?.path; },
+    resolveFile(id) { return getPath.get(id)?.path ?? folders.resolve(id); },
+    async matchesOpenedFile(id, filename, handle) {
+      if (getPath.get(id)?.path === filename) return true;
+      return folders.matchesOpened(id,filename,await handle.stat({bigint:true}));
+    },
     load() { return readState.get()?.json ?? null; },
     save(json) {
       if (typeof json !== 'string' || Buffer.byteLength(json) > 32 * 1024 * 1024) {

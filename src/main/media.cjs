@@ -56,6 +56,7 @@ async function serveMedia(request, library) {
     handle = await open(filePath, 'r');
     const info = await handle.stat();
     if (!info.isFile()) return new Response(null, { status: 404 });
+    if (url.hostname === 'track' && !await library.matchesOpenedFile(matched[1],filePath,handle)) return new Response(null,{status:404});
     const { range, options } = mediaRange(request, filePath, info.size, isBackground ? backgroundTypes : audioTypes);
     if (!range) return new Response(null, options);
     if (request.method === 'HEAD' || info.size === 0) return new Response(null, options);

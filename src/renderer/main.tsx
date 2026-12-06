@@ -34,6 +34,8 @@ import { LyricsWorkspace } from "./lyric-editor/Workspace";
 import { AccountLibrary } from "./account/AccountLibrary";
 import { readableAccent } from "./player/coverColor";
 import { useCoverColor } from "./useCoverColor";
+import { localLyrics } from "./player/folder-tracks";
+import { MusicFolders } from "./MusicFolders";
 import { QueuePanel } from "./QueuePanel";
 
 function readSaved<T>(key: string, fallback: T): T {
@@ -201,7 +203,7 @@ function App() {
       : page === "demo"
         ? featured
         : page === "local" || isProvider
-          ? p.library.filter((t) => t.origin === page)
+          ? p.library.filter((t) => t.origin === page && !t.folderMissing)
           : p.library;
   const searchRows = query.trim()
     ? p.library.filter((t) =>
@@ -376,9 +378,9 @@ function App() {
       const picked = await window.desktop.pickAudioFiles();
       if (!picked.length) return;
       const tracks = picked.map((t) => ({
-        ...t,
+        ...t, ...localLyrics(libraryById.get(t.id), t),
         artist: t.artist || "未知艺人",
-        origin: "local" as const,
+        origin: "local" as const, folderMissing: false, availability: undefined, unavailableReason: undefined,
       }));
       if (bind) {
         if (tracks.length !== 1) {
@@ -686,6 +688,7 @@ function App() {
               )}
             </header>
           )}
+          <MusicFolders visible={page === "local" && !query}/>
           {(page === "qq" || page === "netease") && !query && (
             <>
               {recoveryOnAccountPage && <div className="account-playback-error" role="status">
@@ -832,7 +835,7 @@ function App() {
                               <Cover track={t} />
                               <span>
                                 <strong>{t.title}</strong>
-                                <small>{t.artist}</small>
+                                <small>{t.artist}{t.folderMissing && " · 文件夹来源不可用"}</small>
                               </span>
                             </button>
                             <span className="albumcol albumname">

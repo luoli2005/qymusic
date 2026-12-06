@@ -5,6 +5,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { audioTypes, backgroundTypes, openLibrary } = require('./storage.cjs');
 const { serveMedia, serveBundledAudio } = require('./media.cjs');
+const { registerFolderHandlers } = require('./folder-handlers.cjs');
 const { readTrackTags } = require('./metadata.cjs');
 const { registerProviderHandlers } = require('./providers.cjs');
 const { registerLibraryHandlers } = require('./sync-library.cjs');
@@ -131,6 +132,10 @@ function installHandlers() {
     const picked = await dialog.showOpenDialog(mainWindow, { title: '选择舞台背景', properties: ['openFile'],
       filters: [{ name: '图片或视频', extensions: [...backgroundTypes.keys()] }] });
     return picked.canceled || !picked.filePaths[0] ? null : library.grantBackground(picked.filePaths[0]);
+  });
+  registerFolderHandlers(localIPC, library.folders, async (title, defaultPath) => {
+    const result = await dialog.showOpenDialog(mainWindow, {title, defaultPath, properties:['openDirectory']});
+    return result.canceled ? undefined : result.filePaths[0];
   });
   localIPC.handle(channels.musicPickFiles, async () => {
     const selection = await dialog.showOpenDialog(mainWindow, {

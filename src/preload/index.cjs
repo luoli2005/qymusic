@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('desktop', {
     return () => ipcRenderer.removeListener(channels.desktopLyricsAction, listener);
   },
   pickStageBackground: () => ipcRenderer.invoke(channels.stagePickBackground),
+  musicFolders: input => ipcRenderer.invoke(channels.musicFolders,input),
   pickAudioFiles: () => ipcRenderer.invoke(channels.musicPickFiles),
   systemInfo: () => ipcRenderer.invoke(channels.musicSystemInfo),
   exportReport: (report) => ipcRenderer.invoke(channels.musicExport, report),

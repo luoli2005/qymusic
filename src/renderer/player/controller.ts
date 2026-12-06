@@ -2,6 +2,7 @@ import { getStorage, initialState, orders, restore, serialize, validTime, type P
 import type { PlaybackOrder, PlayerState, Playlist, PlaylistSource, Track, TrackResolver } from '../../shared/media';
 import { getPageBridge, getProviderBridge, type PlatformAudioResult, type ProviderBridge, type ProviderPageBridge, type ProviderEvent, type ProviderSession, type QQEngineBridge } from './provider.ts';
 import { Crossfade, nativeMediaSource, releaseDeck, validStreamURL, type FadeSource } from './crossfade.ts';
+import { reconcileFolderTracks } from './folder-tracks.ts';
 import { nextRequests, pendingStart, shuffledPending } from './queue.ts';
 import { PlaybackEvidence, type Trigger } from './evidence.ts';
 import { PlaybackVisualization } from './visualization.ts';
@@ -246,6 +247,7 @@ export class PlayerController {
     };
     const load = () => {
       if (this.sourceRequest !== request) return;
+      if (localFile?.folderMissing) throw new Error('关联录音的文件夹来源不可用。');
       if (track.localFileId && !localFile) throw new Error('绑定的本地录音已移除，请重新选择文件。');
       if ((recording.origin === 'qq' || recording.origin === 'netease') && this.resolvePlatformAudio) {
         const id = platformSongId(track);
@@ -520,7 +522,7 @@ export class PlayerController {
 
   private fadeSource = async (track: Track, signal: AbortSignal): Promise<FadeSource | null> => {
     const recording = track.localFileId ? this.state.library.find(t => t.id === track.localFileId && t.origin === 'local') : track;
-    if (!recording || signal.aborted) return null;
+    if (!recording || recording.folderMissing || signal.aborted) return null;
     if (recording.origin === 'qq' || recording.origin === 'netease') {
       const id = platformSongId(track);
       if (!id || !this.resolvePlatformAudio) return null;
@@ -856,6 +858,19 @@ export class PlayerController {
     }
     if (target) this.start(target, 0, 'manual-previous');
     else this.seek(0);
+  };
+
+  reconcileFolders = (items: Track[], missingIds: string[]): void => {
+    if (!items.length && !missingIds.length) return;
+    const missing = new Set(missingIds);
+    const library = reconcileFolderTracks(this.state, items, missing);
+    const queue = matchTracks(library, this.state.queue);
+    const current = queue.find(t => t.id === this.state.current?.id) ?? null;
+    const affected = current && (missing.has(current.id) || (!!current.localFileId && missing.has(current.localFileId)));
+    if (affected && this.wantsPlayback) this.fail('文件夹来源不可用，重新连接并扫描后可继续播放。');
+    const staged = this.crossfade.target;
+    if (staged && (missing.has(staged.id) || (!!staged.localFileId && missing.has(staged.localFileId)))) this.crossfade.cancel(true);
+    this.update({library,queue,current},true);
   };
 
   addTracks = (items: Track[]): void => {

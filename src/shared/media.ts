@@ -20,13 +20,14 @@ export interface Track {
   bitrate?: number;
   codec?: string;
   lyrics?: LyricLine[];
-  lyricSource?: 'edited';
+  lyricSource?: 'edited' | 'embedded';
   /** Positive values display this recording's lyrics later, measured in milliseconds. */
   lyricDelayMs?: number;
   stageScene?: StageScene;
   platformId?: string;
   sourceUrl?: string;
   localFileId?: string;
+  folderMissing?: boolean;
   availability?: 'full' | 'preview' | 'unavailable' | 'unknown';
   unavailableReason?: string;
 }

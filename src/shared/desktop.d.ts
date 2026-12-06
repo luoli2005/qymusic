@@ -2,6 +2,12 @@ import type { LyricLine, LyricInterlude } from './lyrics';
 import type { Track } from './media';
 import type { PlatformAudioRequest, PlatformAudioResult, ProviderEvent, QQEngineBridge } from './playback';
 
+export interface MusicFolder {
+  id: string; name: string; path: string; excluded: string[]; offline: boolean; count: number;
+}
+export type FolderAction = {action:'list'|'add'|'cancel'} | {action:'scan'|'remove'|'exclude'; id:string} | {action:'include'; id:string; relative:string};
+export interface FolderSnapshot { folders: MusicFolder[]; tracks: Track[]; missing: string[]; }
+
 export type MusicProvider = 'netease' | 'qq';
 export type SleepAction = 'pause' | 'quit';
 export interface SleepTimerInput { action: SleepAction; minutes: number }
@@ -82,6 +88,7 @@ declare global {
       onDesktopLyricsAction(callback: (action: DesktopLyricsAction) => void): () => void;
       systemInfo(): Promise<{ platform: string; version: string }>;
       pickStageBackground(): Promise<string | null>;
+      musicFolders(input: FolderAction): Promise<FolderSnapshot>;
       pickAudioFiles(): Promise<Track[]>;
       exportReport(report: string): Promise<boolean>;
       loadLibraryState(): string | null;
