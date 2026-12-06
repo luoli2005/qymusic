@@ -437,6 +437,35 @@ kbd {
   margin-bottom: 17px;
   gap: 12px;
 }
+.pagehead .explore-wall-link { margin-inline-start: auto; }
+.shelf-host, .queue-host { display: contents; }
+.shelf-host[data-immersive=true] .playlist-shelf-overlay {
+  color-scheme: dark;
+  --text: #faf4ee;
+  --muted: #c3bfc6;
+  --faint: #aba7b2;
+  --panel: #24242d;
+  --raised: #44434e;
+  --bg: #1d1c24;
+  --panel2: #302f38;
+  --line: #ffffff15;
+  --line-strong: #ffffff32;
+  --accent: color-mix(in srgb, var(--shelf-accent, #efa48c) 84%, white);
+  --accent-ink: #211715;
+}
+.shelf-host { --shelf-accent: var(--accent); }
+.stage-transport .stage-shelf-launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  position: absolute;
+  inset-inline-end: calc(50% + 75px);
+  white-space: nowrap;
+  color: var(--stage-muted);
+  padding: 4px 7px;
+  font-size: 12px;
+}
+.stage-transport .stage-shelf-launch:hover { color: var(--stage-text); }
 .pagehead h1,
 .collectionhead h1 {
   font-size: clamp(25px, 2.2vw, 34px);

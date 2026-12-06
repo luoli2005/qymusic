@@ -40,6 +40,10 @@ import { useCoverColor } from "./useCoverColor";
 import { localLyrics } from "./player/folder-tracks";
 import { MusicFolders } from "./MusicFolders";
 import { QueuePanel } from "./QueuePanel";
+import { browseCollections, resolveTrackIds, type BrowseActions } from "./collection-views/model";
+import { PlaylistShelf } from "./collection-views/PlaylistShelf";
+import { LibraryWall } from "./collection-views/LibraryWall";
+import { PlaybackWall } from "./collection-views/PlaybackWall";
 
 function readSaved<T>(key: string, fallback: T): T {
   try {
@@ -92,6 +96,21 @@ function App() {
   const [dialog, setDialog] = useState(""),
     [stage, setStage] = useState(false),
     [showQueue, setQueuePanel] = useState(false);
+  const [shelfOpen, setShelfOpen] = useState(false);
+  const [shelfTucked, setShelfTucked] = useState(false);
+  const shelfVisible = shelfOpen && !shelfTucked;
+  const shelfOpener = useRef<HTMLElement | null>(null);
+  const shelfFocus = useRef<HTMLElement | null>(null);
+  const openShelf = useCallback((opener?: HTMLElement) => {
+    shelfOpener.current = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setQueuePanel(false);
+    setShelfTucked(false);
+    setShelfOpen(true);
+  }, []);
+  const closeShelf = useCallback(() => {
+    setShelfOpen(false);
+    requestAnimationFrame(() => shelfOpener.current?.focus({ preventScroll: true }));
+  }, []);
   const [desktopLyricsOpen, setDesktopLyricsOpen] = useState(false);
   useEffect(() => {
     const desktop = window.desktop;
@@ -115,6 +134,15 @@ function App() {
     [nameMode, setNameMode] = useState("create");
   const [afterCreate, assignAfter] = useState<string[]>([]),
     [confirm, ask] = useState<Confirm | null>(null);
+  useEffect(() => {
+    if (!shelfVisible || dialog || confirm) return;
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body && shelfFocus.current?.isConnected) {
+        shelfFocus.current.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [shelfVisible, dialog, confirm]);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>(() =>
     readSaved("qiyin-bookmarks", []),
   );
@@ -181,6 +209,7 @@ function App() {
     setSearchOrigin("all");
     search("");
     setQueuePanel(false);
+    if (!shelfTucked) setShelfOpen(false);
     viewRef.current?.scrollTo({ top: 0 });
   };
   const playlist = p.playlists.find((pl) => pl.id === page);
@@ -193,17 +222,33 @@ function App() {
     () => Array.from(selection ?? []).filter((id) => libraryById.has(id)),
     [selection, libraryById],
   );
-  const featured = demos
-    .map((t) => libraryById.get(t.id))
-    .filter((x): x is Track => !!x);
+  const featured = React.useMemo(() => resolveTrackIds(demos.map(track => track.id), libraryById), [libraryById]);
+  const collections = React.useMemo(() => browseCollections(p.library, libraryById, p.playlists, p.favorites, featured),
+    [p.library, libraryById, p.playlists, p.favorites, featured]);
+  const browseActions: BrowseActions = React.useMemo(() => ({
+    currentId,
+    play: p.playTrack,
+    next: track => {
+      if (track.id === currentId) return;
+      p.enqueueNext(track);
+      notify(currentId ? "已设为下一首" : "已加入待播队列");
+    },
+    enqueue: track => {
+      if (getPlayer().getSnapshot().queue.some(queued => queued.id === track.id)) {
+        notify("这首歌已在队列中");
+        return;
+      }
+      p.enqueue(track);
+      notify("已加入队尾");
+    },
+    more: track => { row(track); setDialog("track"); },
+  }), [currentId, p.playTrack, p.enqueueNext, p.enqueue, notify]);
   const playing = p.current || featured[0] || p.library[0] || null;
   const cover = useCoverColor(theme.followCover ? playing?.artwork : undefined);
   const coverAccent = React.useMemo(() => cover.color ? readableAccent(cover.color, appearance) : null,
     [cover.color, appearance]);
   const rows = playlist
-    ? playlist.trackIds
-        .map((id) => libraryById.get(id))
-        .filter((t): t is Track => !!t)
+    ? resolveTrackIds(playlist.trackIds, libraryById)
     : page === "favorites"
       ? p.library.filter((t) => p.favorites.includes(t.id))
       : page === "demo"
@@ -221,6 +266,7 @@ function App() {
       )
     : rows;
   const catalog = page === "catalog" && !query.trim();
+  const wall = !query.trim() && (page === "library-wall" || page === "queue-wall" || page === "explore-wall");
   const home = page === "home" && !query.trim();
   const selectionRows = home ? searchRows.slice(0, 6) : searchRows;
   const allInViewSelected = !!selection && selectionRows.length > 0 && selectionRows.every((t) => selection.has(t.id));
@@ -240,6 +286,9 @@ function App() {
       (
         {
           home: "聆听",
+          "library-wall": "资料库墙",
+          "queue-wall": "队列墙",
+          "explore-wall": "探索墙",
           catalog: "在线搜歌",
           favorites: "我的收藏",
           library: "全部歌曲",
@@ -307,6 +356,7 @@ function App() {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       const target = e.target as HTMLElement;
+      if (shelfVisible || e.defaultPrevented) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         if (!dialog) {
@@ -335,7 +385,7 @@ function App() {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [dialog, stage, showQueue, query, p, playing, confirm, selection]);
+  }, [dialog, stage, showQueue, shelfVisible, query, p, playing, confirm, selection]);
   const onboard = (
     items: Track[],
     newList?: string,
@@ -456,6 +506,7 @@ function App() {
       {nav("home", "聆听", "listen")}
       {nav("catalog", "在线搜歌", "search")}
       {nav("library", "全部歌曲", "library")}
+      {nav("library-wall", "资料库墙", "wall")}
       {nav("favorites", "我的收藏", "heart")}
       {nav("local", "本地音乐", "folder")}
     </div>
@@ -489,6 +540,7 @@ function App() {
           onClick={() => create()}
         />
       </div>
+      <button className="nav" onClick={event => openShelf(event.currentTarget)} aria-haspopup="dialog"><Icon name="shelf"/><span>歌单架</span></button>
       {nav("demo", "夜航电台", "playlist")}
       {p.playlists.map((pl) => (
         <React.Fragment key={pl.id}>
@@ -517,7 +569,7 @@ function App() {
         theme.fontSize
       }
     >
-      <aside className="sidebar">
+      <aside className="sidebar" inert={shelfVisible || undefined}>
         <div className="windowdrag" />
         <div className="brand">
           <i className="record-mark" />
@@ -554,7 +606,7 @@ function App() {
           </button>
         </div>
       </aside>
-      <div className="workspace">
+      <div className="workspace" inert={shelfVisible || undefined}>
         <header className="topbar">
           <span className="crumb">
             <Icon name="disc" size={15} />
@@ -588,12 +640,17 @@ function App() {
           </button>
         </header>
         <main ref={viewRef} className="mainview">
+          {wall && (page === "library-wall"
+            ? <LibraryWall collections={collections} library={p.library} actions={browseActions} motion={theme.motion}/>
+            : <PlaybackWall player={p} collections={collections} actions={browseActions} motion={theme.motion}
+                mode={page === "queue-wall" ? "queue" : "explore"} onMode={mode => change(mode + "-wall")}/>)}
           {catalog && <CatalogSearch seed={catalogSeed} player={p} library={libraryById} notify={notify}
             assign={track => { row(track); setDialog("assign"); }}/>}
           {home && (
             <>
               <div className="pagehead">
                 <h1>聆听</h1>
+                <button className="textbutton explore-wall-link" onClick={() => change("explore-wall")}><Icon name="wall" size={15}/>封面探索</button>
               </div>
               <section
                 className="hero"
@@ -640,7 +697,7 @@ function App() {
               </section>
             </>
           )}
-          {!home && !catalog && (
+          {!home && !catalog && !wall && (
             <header className="collectionhead">
               {page === "demo" && !query ? (
                 <img
@@ -711,7 +768,7 @@ function App() {
               />
             </>
           )}
-          {!catalog && (!isProvider || query || searchRows.length > 0 || selection) && (
+          {!catalog && !wall && (!isProvider || query || searchRows.length > 0 || selection) && (
             <>
               <div className="sectionhead">
                 <div>
@@ -949,8 +1006,8 @@ function App() {
           )}
         </main>
       </div>
-      {showQueue && <QueuePanel player={p} onClose={() => setQueuePanel(false)}/>}
-      <footer className="playerbar">
+      {showQueue && <div className="queue-host" inert={shelfVisible || undefined}><QueuePanel player={p} onClose={() => setQueuePanel(false)} onOpenWall={() => change("queue-wall")}/></div>}
+      <footer className="playerbar" inert={shelfVisible || undefined}>
         <div className="playing-meta">
           <button
             className="cover-open"
@@ -1119,6 +1176,7 @@ function App() {
         <Stage
           key={playing.id}
           p={p}
+          shelfOpen={shelfVisible} onOpenShelf={openShelf}
           track={p.current || playing}
           theme={theme}
           desktopLyrics={window.desktop?.setDesktopLyricsOpen && <><button onClick={toggleDesktopLyrics} aria-pressed={desktopLyricsOpen}>桌面歌词</button>
@@ -1136,6 +1194,11 @@ function App() {
           play={play}
         />
       )}
+      {shelfOpen && <div className="shelf-host" data-immersive={stage} inert={!!dialog || !!confirm || undefined}
+        onFocusCapture={e => { shelfFocus.current = e.target; }}>
+        <PlaylistShelf collections={collections} actions={browseActions} motion={theme.motion} onClose={closeShelf}
+          tucked={shelfTucked} onTuckedChange={setShelfTucked}/>
+      </div>}
       {dialog === "add" && (
         <AddMusic
           player={p}
@@ -1258,7 +1321,7 @@ function App() {
                 )}
               </>
             )}
-            {playlist && (
+            {playlist && !shelfVisible && (
               <>
                 <button
                   disabled={playlist.trackIds[0] === rowAction.id}
@@ -1282,7 +1345,7 @@ function App() {
                 </button>
               </>
             )}
-            {playlist && (
+            {playlist && !shelfVisible && (
               <button
                 onClick={() => {
                   p.removeFromPlaylist(playlist.id, [rowAction.id]);

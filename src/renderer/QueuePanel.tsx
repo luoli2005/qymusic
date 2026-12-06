@@ -5,7 +5,7 @@ import { Cover, type Player } from "./panels";
 import { pendingStart } from "./player/queue";
 import "./queue-panel.css";
 
-export function QueuePanel({ player, onClose }: { player: Player; onClose: () => void }) {
+export function QueuePanel({ player, onClose, onOpenWall }: { player: Player; onClose: () => void; onOpenWall: () => void }) {
   const { queue, current, nextUpIds, playTrack, enqueueNext, movePending, removeFromQueue } = player;
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -38,6 +38,7 @@ export function QueuePanel({ player, onClose }: { player: Player; onClose: () =>
   }, [queue, current?.id, nextUpIds, first, words, playTrack, enqueueNext, movePending, removeFromQueue]);
   return <aside className="queuepanel" aria-label="播放队列">
     <header><h2>播放队列 <small>{words ? rows.length + " / " : ""}{queue.length}</small></h2>
+      <button className="textbutton" onClick={onOpenWall}><Icon name="wall" size={14}/>队列墙</button>
       <ToolButton name="close" label="关闭队列" onClick={onClose}/>
     </header>
     <div className="queue-crossfade">

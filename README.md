@@ -38,6 +38,14 @@
 
 「外观 → 歌词排版」提供歌词专用字号、字重、字距和行高，也可以单独调整原词、译文、柔光色。可用「系统字体」搜索电脑已安装的字体，或从本机导入 TTF、OTF、WOFF、WOFF2。设置同步到桌面歌词，可随主题预设保存和导入。换电脑后可重新导入同一个字体文件恢复外观。
 
+### 边听边翻封面
+
+![拾频原创《夜航》播放时的星河粒子舞台和横向歌单架](docs/images/playlist-shelf.jpg)
+
+在侧栏或沉浸舞台的播放键旁打开「歌单架」。滚轮、拖动或 PageUp／PageDown 可以翻动封面，点居中的歌单查看曲目。播放键从第一首开始，点曲名则从那一首开始。右键曲目可将它设为下一首。架子可放在右侧或舞台底部，能够记住镜头、位置、景深和选中的歌单。[Mineradio 歌单架交互](https://github.com/XxHuberrr/Mineradio-paused/blob/649c787d22fd283b5431899eca3ee6a509319247/public/js/modules/04-shelf/05-card-interactions.js)
+
+「资料库墙」可按歌单、专辑、艺人或曲目浏览。先打开歌单再筛选，只显示这一张歌单中的匹配录音。单击歌曲看详情，双击按当前结果的顺序播放，Shift+Enter 加入队尾。「播放队列 → 队列墙」可定位当前录音；「聆听 → 封面探索」按已收录的歌单、收藏和本地文件浏览，双击会从相应分区起播。[Folia 资料库墙](https://github.com/chthollyphile/folia-major/blob/a82d000d077e4731427bff895db5dc6b3c3c8c7b/src/library/suites/bravais/useBravaisInteractions.ts) · [Folia 队列与探索墙](https://github.com/chthollyphile/folia-major/blob/a82d000d077e4731427bff895db5dc6b3c3c8c7b/src/components/app/lattice/Lattice.tsx)
+
 ### 带走歌单与整理本地音乐
 
 打开一张歌单，点「导出歌单」。混合歌单选择 Folia v1 JSON，保存 QQ 和网易云的原录音标识及本地文件匹配信息。转给其他本地播放器可选择 UTF-8 的 M3U 或 M3U8，界面会提示略过的曲目。换电脑后先添加本地音乐文件夹，再点侧栏「导入歌单」。可选择已有歌单或新建，重复导入同一目标时只追加新曲。导出的文件不包含会员会话和音频本身。

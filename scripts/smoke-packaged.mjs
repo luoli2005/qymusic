@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
+import { checkCollectionViews } from './smoke-collection-views.mjs';
 
 const {version} = JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
 const out = resolve('out',`拾频-${process.platform}-${process.arch}`);
@@ -311,8 +312,9 @@ try {
       })()`));
     }
   }
-  await click('返回曲库');
-  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: audio effects, crossfade, spatial lyrics, bilingual word styling, installed fonts in the stage and floating window, and visual stages.`);
+  await checkCollectionViews({click, evaluate, until, nativeTrack, progress,
+    mouse: event => send('Input.dispatchMouseEvent',event,sessionId)});
+  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: playback, effects, lyrics, fonts, visual stages, playlist shelf, library and playback walls.`);
 } finally {
   app.kill();
   const exited=await Promise.race([stopped.then(()=>true),wait(3000,false,{ref:false})]);

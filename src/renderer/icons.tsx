@@ -144,6 +144,8 @@ const paths: Record<string, React.ReactNode> = {
       <path d="M12 6v6l4 2" />
     </>
   ),
+  wall: <g><rect x="3" y="4" width="7" height="10" rx="1.2"/><rect x="13" y="4" width="8" height="6" rx="1.2"/><path d="M3 18h7m4-5h7v7h-7z"/></g>,
+  shelf: <g><path d="M3 20h18M5 17V6l4-1v12m3 0V5l4-1v13m2-11 3 10"/></g>,
   lyrics: (
     <>
       <path d="M3 6h18M6 11h12M8 16h8" />

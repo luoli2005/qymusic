@@ -22,7 +22,7 @@ import { readTrackStage, stageSnapshot, type StageScene } from "../shared/stage"
 import { TrackStagePin } from "./TrackStagePin";
 
 export function Stage({
-  p, track, theme: globalTheme, close, appearance, effects, toggleTranslation, lyrics, play, seekable, fullscreen, toggleFullscreen, onViewChange, onSceneSettingsChange, desktopLyrics,
+  p, track, theme: globalTheme, close, appearance, effects, toggleTranslation, lyrics, play, seekable, fullscreen, toggleFullscreen, onViewChange, onSceneSettingsChange, desktopLyrics, shelfOpen, onOpenShelf,
 }: {
   p: Player;
   track: Track;
@@ -39,6 +39,8 @@ export function Stage({
   onViewChange: (mode: Theme["visualStage"]) => void;
   onSceneSettingsChange: (patch: Partial<Omit<StageScene, "visualStage">>) => void;
   desktopLyrics?: ReactNode;
+  shelfOpen: boolean;
+  onOpenShelf: (opener: HTMLElement) => void;
 }) {
   const [backgroundDraft, previewBackground] = useState<Partial<StageBackground>>({});
   useEffect(() => previewBackground({}), [track.id]);
@@ -70,7 +72,13 @@ export function Stage({
   const duration = p.duration || track.duration || 0;
   const nextPosition = cue?.next ? lyricSeekPosition(cue.next.time, delay, duration) : null;
   return (
-    <section className={"stage " + theme.stage + " palette-" + theme.stagePalette}
+    <section className={"stage " + theme.stage + " palette-" + theme.stagePalette} inert={shelfOpen || undefined}
+      onContextMenu={event => {
+        if ((event.target as HTMLElement).closest("button, input, select, textarea, a, details, [contenteditable=true]")) return;
+        event.preventDefault();
+        const opener = event.currentTarget.querySelector<HTMLButtonElement>(".stage-shelf-launch");
+        if (opener) onOpenShelf(opener);
+      }}
       data-lyric-type {...typography.attributes} data-playing={playing} data-view={theme.visualStage} data-lyric-glow={theme.lyricGlow} aria-label="沉浸播放"
       style={{ ...typography.style, "--lyric-highlight": theme.lyricHighlight ?? undefined,
         "--stage-art": track.artwork ? "url(" + JSON.stringify(new URL(track.artwork, document.baseURI).href) + ")" : undefined } as CSSProperties}>
@@ -175,6 +183,7 @@ export function Stage({
           </button>
           <ToolButton name="next" label="下一首" onClick={p.next} />
           <button className="stage-fx-launch" aria-haspopup="dialog" onClick={effects}>音效</button>
+          <button className="stage-shelf-launch" aria-haspopup="dialog" onClick={event => onOpenShelf(event.currentTarget)}><Icon name="shelf" size={15}/>歌单架</button>
         </div>
       </footer>
     </section>
