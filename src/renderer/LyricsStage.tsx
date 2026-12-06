@@ -1,3 +1,5 @@
+import { useLyricPresentation } from "./lyric-typography/presentation";
+import { SpatialStage } from "./spatial-lyrics/SpatialStage";
 import { TerrainStage } from "./terrain/TerrainStage";
 import { StageBackgroundLayer, StageBackgroundSettings } from "./StageBackground";
 import type { StageBackground } from "../shared/stageBackground";
@@ -42,6 +44,7 @@ export function Stage({
   useEffect(() => previewBackground({}), [track.id]);
   const pinned = readTrackStage(track.stageScene);
   const theme = pinned ? { ...globalTheme, ...pinned, lyricStyleRotation: false } : globalTheme;
+  const typography = useLyricPresentation(theme);
   function saveTrackStage(stageScene: StageScene | undefined) {
     p.addTracks([{ ...track, stageScene }]);
   }
@@ -68,8 +71,8 @@ export function Stage({
   const nextPosition = cue?.next ? lyricSeekPosition(cue.next.time, delay, duration) : null;
   return (
     <section className={"stage " + theme.stage + " palette-" + theme.stagePalette}
-      data-playing={playing} data-view={theme.visualStage} data-lyric-glow={theme.lyricGlow} aria-label="沉浸播放"
-      style={{ "--lyric-highlight": theme.lyricHighlight ?? undefined,
+      data-lyric-type {...typography.attributes} data-playing={playing} data-view={theme.visualStage} data-lyric-glow={theme.lyricGlow} aria-label="沉浸播放"
+      style={{ ...typography.style, "--lyric-highlight": theme.lyricHighlight ?? undefined,
         "--stage-art": track.artwork ? "url(" + JSON.stringify(new URL(track.artwork, document.baseURI).href) + ")" : undefined } as CSSProperties}>
       <StageBackgroundLayer settings={{...theme, ...backgroundDraft}} cover={track.artwork} playing={playing} motion={theme.motion}/>
       <header className="stage-top">
@@ -80,7 +83,7 @@ export function Stage({
           </button>}
           {status === "ready" && <button onClick={() => setShowTiming(open => !open)} aria-expanded={showTiming}
             aria-controls="song-lyric-timing">歌词校准</button>}
-          {(showLyrics || theme.visualStage === "lyric-motion") && <button onClick={lyrics}><Icon name="lyrics" size={15}/>编辑歌词</button>}
+          {(showLyrics || theme.visualStage === "lyric-motion" || theme.visualStage === "spatial-lyrics") && <button onClick={lyrics}><Icon name="lyrics" size={15}/>编辑歌词</button>}
           {desktopLyrics}
           <StageBackgroundSettings key={track.id} settings={theme} cover={track.artwork} inStage onChange={changeSettings} onPreview={previewBackground}/>
           <button onClick={appearance}><Icon name="settings" size={15}/>外观</button>
@@ -95,7 +98,11 @@ export function Stage({
           stageSnapshot({ ...globalTheme, lyricMotionStyle: styleForRecording(track.id, globalTheme) }))}/>
       </div>
       {showTiming && status === "ready" && <LyricCalibration key={track.id} player={p} track={track} lines={lines}/>}
-      {theme.visualStage === "lyric-motion" ?
+      {theme.visualStage === "spatial-lyrics" ?
+        <SpatialStage key={track.id} track={track} theme={theme} lines={lines} current={current} gap={gap} status={status}
+          source={lyricSource} readPosition={readPosition} playing={playing} delay={delay} duration={duration}
+          onSeek={seekable ? p.seek : undefined} onSettings={changeSettings} retry={retry}/> :
+        theme.visualStage === "lyric-motion" ?
         <LyricShow track={track} theme={theme} lines={lines} status={status} current={current} gap={gap}
           source={lyricSource} readPosition={readPosition} playing={playing} delay={delay} duration={duration}
           onSeek={seekable ? p.seek : undefined} onStyle={lyricMotionStyle => changeSettings({lyricMotionStyle, lyricStyleRotation: false})}
@@ -125,7 +132,7 @@ export function Stage({
               </div>
               {cue.next && <button className="cinema-next" disabled={!seekable || nextPosition === null}
                 onClick={() => nextPosition !== null && p.seek(nextPosition)} title={nextPosition === null ? "超出音频时长" : "跳到 " + time(nextPosition)}>
-                <span dir="auto">{cue.next.text}</span>
+                <span className="verse-text" dir="auto">{cue.next.text}</span>
                 {theme.translatedLyrics && theme.translationScope !== "current" && cue.next.translation &&
                   <small className="verse-translation" dir="auto">{cue.next.translation}</small>}
               </button>}
@@ -144,7 +151,7 @@ export function Stage({
         </div>
       </div>
       }
-      {!showLyrics && theme.visualStage !== "lyric-motion" && <div className="visual-stage-caption" aria-label="当前舞台歌词">
+      {!showLyrics && theme.visualStage !== "lyric-motion" && theme.visualStage !== "spatial-lyrics" && <div className="visual-stage-caption" aria-label="当前舞台歌词">
         {gap ? <Interlude gap={gap}/> : status === "ready" && current >= 0 ? <>
           <TimedLyricText line={lines[current]} readPosition={readPosition} playing={playing}/>
           {theme.translatedLyrics && lines[current].translation &&

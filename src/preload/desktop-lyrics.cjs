@@ -2,6 +2,11 @@
 const {contextBridge,ipcRenderer}=require('electron');
 const channels=require('../shared/channels.cjs');
 contextBridge.exposeInMainWorld('lyricWindow',{
+  onLyricFontAdded(callback) {
+    const listener = (_event,font) => callback(font);
+    ipcRenderer.on(channels.lyricFontAdded,listener);
+    return () => ipcRenderer.removeListener(channels.lyricFontAdded,listener);
+  },
   onFrame(callback) {
     const listener = (_event, frame) => callback(frame);
     ipcRenderer.on(channels.desktopLyricsFrame, listener);

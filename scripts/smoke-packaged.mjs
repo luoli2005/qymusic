@@ -200,6 +200,28 @@ try {
   await click('外观','.stage-options');
   await click('自选颜色','.modal');
   await click('当前词柔光','.modal');
+  await evaluate("document.querySelector('.lyric-type-settings summary').click()");
+  await until('lyric typography controls',()=>evaluate("!!document.querySelector('[aria-label=歌词字重]')"));
+  await click('系统字体','.lyric-type-settings');
+  const installedList = "document.querySelector('[aria-label=已安装系统字体]')";
+  await until('installed typefaces from the operating system',()=>evaluate(installedList+"?.options.length > 0"));
+  await evaluate(`(() => {
+    const list=${installedList};
+    const options=[...list.options];
+    const selected=options.find(o=>['ArialMT','Arial','SegoeUI','Helvetica'].includes(o.value)) ?? options[0];
+    list.value=selected.value;
+    list.dispatchEvent(new Event('change',{bubbles:true}));
+  })()`);
+  await click('使用此字体','.lyric-type-settings');
+  await until('local face loaded in the preview',()=>evaluate("getComputedStyle(document.querySelector('.lyric-type-preview .verse-text')).fontFamily.includes('ShipinSystem_')"));
+  for (const [name,value] of [['歌词字重','750'],['译文颜色','#72babc']]) {
+    await evaluate(`(() => {
+      const field=document.querySelector(${JSON.stringify('[aria-label="' + name + '"]')});
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,${JSON.stringify(value)});
+      field.dispatchEvent(new Event('input',{bubbles:true}));
+      field.dispatchEvent(new Event('change',{bubbles:true}));
+    })()`);
+  }
   await click('关闭','.modal header');
   const paintedWord = selector => evaluate(`(() => {
     const word = document.querySelector(${JSON.stringify(selector)});
@@ -214,6 +236,9 @@ try {
     const word=document.querySelector('.word-fill');
     return word && getComputedStyle(word).getPropertyValue('--lyric-highlight').trim()==='#ffbc86'
       && getComputedStyle(word).filter.includes('drop-shadow')
+      && getComputedStyle(word).fontWeight==='750'
+      && getComputedStyle(word).fontFamily.includes('ShipinSystem_')
+      && getComputedStyle(document.querySelector('.verse-translation')).color==='rgb(114, 186, 188)'
       && document.querySelector('.verse-translation')?.textContent==='Fold a paper boat';
   })()`));
   await floatingLyric("document.querySelector('[aria-label=关闭桌面歌词]').click()");
@@ -258,6 +283,13 @@ try {
       "document.querySelector('.type-composition')?.textContent==='折一只纸船' && !!document.querySelector('.type-singing') && !!document.querySelector('.lyshow-current .verse-translation')"));
     assert.ok(await paintedWord('.type-singing'), 'Typeset lyrics should use the selected word colour and glow');
   }
+  await click('空间歌词');
+  const spatial = 'document.querySelector(".spatial-stage")';
+  await until('spatial bilingual current cue',()=>evaluate(spatial+"?.querySelector('[aria-current=true] .verse-translation')?.textContent==='Fold a paper boat'"));
+  await evaluate(spatial+".querySelector('.spatial-settings summary').click()");
+  await click('单行','.spatial-options');
+  await click('线光','.spatial-options');
+  await until('single wire lyric in the spatial stage',()=>evaluate(spatial+".dataset.material==='wire' && "+spatial+".querySelectorAll('.spatial-row').length===1"));
   await click('播放','.stage-transport');
   for (const [label, view] of [['星河粒子','galaxy'], ['封面涟漪','ripple'], ['引力声场','orbit'], ['频谱地形','terrain']]) {
     await click(label);
@@ -280,7 +312,7 @@ try {
     }
   }
   await click('返回曲库');
-  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: audible DSP output, presets, playback, crossfade, floating and edited lyrics, translations and visual stages.`);
+  console.log(`Passed packaged ${process.platform}/${process.arch} ${version}: audio effects, crossfade, spatial lyrics, bilingual word styling, installed fonts in the stage and floating window, and visual stages.`);
 } finally {
   app.kill();
   const exited=await Promise.race([stopped.then(()=>true),wait(3000,false,{ref:false})]);

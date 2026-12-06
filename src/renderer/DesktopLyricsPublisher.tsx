@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { readLyricTypography } from '../shared/lyricTypography';
+import { useEffect, useMemo } from 'react';
 import { currentLyric, lyricInterlude, lyricDelays, lyricPositionAt } from '../shared/lyrics';
 import type { Theme } from './content';
 import type { Player } from './panels';
@@ -7,6 +8,7 @@ import { useLyrics } from './useLyrics';
 export function DesktopLyricsPublisher({player, theme, accent}: {player: Player; theme: Theme; accent?: string | null}) {
   const track = player.current;
   const {lines, status} = useLyrics(track);
+  const typography = useMemo(() => readLyricTypography(theme), [theme]);
   const playing = player.status === 'playing';
   const pausedPosition = playing ? null : player.position;
   const readPosition = player.readPlaybackPosition;
@@ -25,7 +27,7 @@ export function DesktopLyricsPublisher({player, theme, accent}: {player: Player;
           : status === 'instrumental' ? '纯音乐' : '暂无同步歌词',
         line: line ? {...line, translation: theme.translatedLyrics ? line.translation : undefined} : null,
         gap, playing, motion: theme.motion, position, hasTrack: !!track, accent: color,
-        lyricHighlight: theme.lyricHighlight, lyricGlow: theme.lyricGlow,
+        typography, lyricHighlight: theme.lyricHighlight, lyricGlow: theme.lyricGlow,
       });
     };
     publish();
@@ -34,6 +36,6 @@ export function DesktopLyricsPublisher({player, theme, accent}: {player: Player;
       return () => clearInterval(timer);
     }
   }, [track, lines, delay, status, theme.accent, theme.motion, theme.translatedLyrics,
-    theme.lyricHighlight, theme.lyricGlow, accent, playing, pausedPosition, readPosition]);
+    typography, theme.lyricHighlight, theme.lyricGlow, accent, playing, pausedPosition, readPosition]);
   return null;
 }

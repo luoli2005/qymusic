@@ -42,7 +42,7 @@
     position: relative;
     top: var(--word-lift, 0);
     background-image: linear-gradient(var(--word-direction, to right),
-      var(--lyric-highlight, var(--stage-focus)) var(--word-fill), var(--stage-muted) var(--word-fill));
+      var(--lyric-highlight, var(--stage-focus)) var(--word-fill), var(--lyric-base, var(--stage-muted)) var(--word-fill));
     background-clip: text;
     -webkit-background-clip: text;
     color: transparent;
@@ -51,7 +51,7 @@
 }
 @media (forced-colors: none) {
   .stage[data-lyric-glow=true] :is(.word-current, .type-mark, .type-singing) {
-    filter: drop-shadow(0 0 .1em color-mix(in srgb, var(--lyric-highlight, var(--stage-focus)) 75%, transparent));
+    filter: drop-shadow(0 0 .1em color-mix(in srgb, var(--lyric-glow-color, var(--lyric-highlight, var(--stage-focus))) 75%, transparent));
   }
 }
 .lyric-ink-options { display: flex; align-items: center; gap: 10px; }

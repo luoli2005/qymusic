@@ -1,0 +1,9 @@
+/* Each stage keeps its own type scale. Zoom lays the enlarged phrase out again, including wrapping. */
+[data-lyric-type] :is(.verse-text, .verse-translation, .type-composition) { zoom: var(--lyric-scale, 1); }
+/* Explicit user overrides take precedence over individual stage palettes and fonts. */
+[data-lyric-type][data-custom-face] :is(.verse-text, .verse-translation, .type-row, .type-row-text) { font-family: var(--lyric-font-family) !important; }
+[data-lyric-type][data-custom-weight] :is(.verse-text, .verse-translation, .type-row-text) { font-weight: var(--lyric-weight) !important; }
+[data-lyric-type][data-custom-tracking] :is(.verse-text, .verse-translation, .type-row-text) { letter-spacing: var(--lyric-tracking) !important; }
+[data-lyric-type][data-custom-leading] :is(.verse-text, .verse-translation, .type-composition .type-row) { line-height: var(--lyric-leading) !important; }
+[data-lyric-type][data-custom-ink] :is(.verse-text, .verse-text .word-ahead, .type-row-text) { color: var(--lyric-base) !important; }
+[data-lyric-type][data-custom-translation] .verse-translation { color: var(--lyric-translation) !important; }

@@ -42,7 +42,7 @@
 .fx-foot button:hover { background:var(--raised); }
 .sidecontrols .fx-launch { flex-shrink:0; }
 .stage-transport:has(.stage-fx-launch) { position:relative; }
-.stage-fx-launch { position:absolute; inset-inline-start:calc(50% + 75px); color:var(--stage-muted); padding:4px 7px; font-size:12px; }
+.stage-fx-launch { white-space:nowrap; position:absolute; inset-inline-start:calc(50% + 75px); color:var(--stage-muted); padding:4px 7px; font-size:12px; }
 .stage-fx-launch:hover { color:var(--stage-text); }
 @media(max-width:930px) { .sidecontrols:has(.fx-launch) { gap:4px; } }
 @media(max-width:460px) { .fx-chain { grid-template-columns:repeat(2,minmax(0,1fr)); } }

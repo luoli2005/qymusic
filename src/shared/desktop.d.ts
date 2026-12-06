@@ -1,5 +1,7 @@
+import type { LyricTypography } from './lyricTypography';
 import type { LyricLine, LyricInterlude } from './lyrics';
 import type { Track } from './media';
+import type { InstalledLyricFont, LyricFontAsset } from './lyricFont';
 import type { PlatformAudioRequest, PlatformAudioResult, ProviderEvent, QQEngineBridge } from './playback';
 
 export interface MusicFolder {
@@ -80,6 +82,7 @@ export interface DesktopLyricsFrame {
   motion: boolean;
   hasTrack: boolean;
   accent: string;
+  typography: LyricTypography;
   lyricHighlight: string | null;
   lyricGlow: boolean;
 }
@@ -89,6 +92,7 @@ export type DesktopLyricsAction = 'toggle' | 'next' | 'settings';
 declare global {
   interface Window {
     lyricWindow?: {
+      onLyricFontAdded(callback: (font: LyricFontAsset) => void): () => void;
       onFrame(callback: (frame: DesktopLyricsFrame) => void): () => void;
       onOptions(callback: (options: DesktopLyricsOptions) => void): () => void;
       action(value: DesktopLyricsAction | 'show' | 'close'): void;
@@ -104,6 +108,10 @@ declare global {
       onDesktopLyricsAction(callback: (action: DesktopLyricsAction) => void): () => void;
       systemInfo(): Promise<{ platform: string; version: string }>;
       pickStageBackground(): Promise<string | null>;
+      pickLyricFont(): Promise<LyricFontAsset | null>;
+      listLyricFonts(): Promise<LyricFontAsset[]>;
+      listInstalledLyricFonts(): Promise<InstalledLyricFont[]>;
+      onLyricFontAdded(callback: (font: LyricFontAsset) => void): () => void;
       musicFolders(input: FolderAction): Promise<FolderSnapshot>;
       pickAudioFiles(): Promise<Track[]>;
       readLocalReplayGain(id: string): Promise<NonNullable<Track['replayGain']> | null>;

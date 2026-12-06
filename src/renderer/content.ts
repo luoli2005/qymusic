@@ -1,3 +1,5 @@
+import { defaultLyricTypography, readLyricTypography, type LyricTypography } from "../shared/lyricTypography";
+import { spatialDefaults, readSpatialLyrics } from "../shared/spatialLyrics";
 import { terrainDefaults, readTerrainSettings } from "../shared/terrain";
 import { coverBackground, readStageBackground } from "../shared/stageBackground";
 import { readLyricRotation } from "../shared/lyricStyles";
@@ -32,7 +34,7 @@ export function time(s: number = 0) {
   const n = Number.isFinite(s) ? Math.max(0, Math.floor(s)) : 0;
   return Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
 }
-export type Theme = StageScene & {
+export type Theme = StageScene & LyricTypography & {
   mode: "system" | "dark" | "light";
   accent: "peach" | "mint" | "violet";
   followCover: boolean;
@@ -48,6 +50,7 @@ export type Theme = StageScene & {
   fontSize: "normal" | "large";
 };
 export const defaultTheme: Theme = {
+  ...defaultLyricTypography, ...spatialDefaults,
   ...coverBackground,
   ...terrainDefaults,
   mode: "system",
@@ -76,6 +79,7 @@ export function readTheme(value: unknown): Theme {
     unknown
   >;
   return {
+    ...readLyricTypography(o), ...readSpatialLyrics(o),
     ...coverBackground,
     ...readStageBackground(o),
     ...terrainDefaults, ...readTerrainSettings(o),

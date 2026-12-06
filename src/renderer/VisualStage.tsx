@@ -11,6 +11,7 @@ import "./visual-stage.css";
 const modes = [
   ["lyrics", "lyrics", "歌词"],
   ["lyric-motion", "note", "歌词演出"],
+  ["spatial-lyrics", "orbit", "空间歌词"],
   ["vinyl", "disc", "唱片流光"],
   ["spectrum", "wave", "实时频谱"],
   ["terrain", "terrain", "频谱地形"],

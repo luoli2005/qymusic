@@ -1,3 +1,4 @@
+import { TypographyControls } from "./lyric-typography/TypographyControls";
 import { StageBackgroundSettings } from "./StageBackground";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { Icon, ToolButton } from "./icons";
@@ -489,6 +490,7 @@ export function Preferences({
             set={(v) => set("stage", v as Theme["stage"])}
           />
         </div>
+        <TypographyControls theme={theme} track={previewTrack} onChange={values => onTheme({...theme, ...values})}/>
         <div className="prefrow lyric-global-pref">
           <label htmlFor="global-lyric-delay">全局歌词校准</label>
           <LyricCalibration player={player}/>

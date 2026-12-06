@@ -16,12 +16,15 @@ const { getPlatformLyrics } = require('./lyrics.cjs');
 const { createQQEngine } = require('./qq-engine.cjs');
 const { restrictAppPermissions } = require('./app-permissions.cjs');
 const { createDesktopLyrics } = require('./desktop-lyrics.cjs');
+const { registerLyricFonts } = require('./lyric-fonts.cjs');
+const { createInstalledFontAccess } = require('./installed-lyric-fonts.cjs');
 const { createSleepTimer } = require('./sleep-timer.cjs');
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'qyapp', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
   { scheme: 'qystream', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
   { scheme: 'qymedia', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+  { scheme: 'qyfont', privileges: { standard: true, secure: true, corsEnabled: true } },
 ]);
 
 // Keep the existing SQLite library and Electron login partitions after renaming the product.
@@ -37,6 +40,7 @@ if (process.platform === 'win32') {
 }
 
 const appOrigin = 'qyapp://app';
+const installedFontAccess = createInstalledFontAccess();
 const rendererRoot = path.join(__dirname, '..', 'renderer');
 let mainWindow;
 let library;
@@ -78,7 +82,7 @@ async function serveApp(request) {
     const headers = new Headers(file.headers);
     headers.set('Content-Security-Policy', [
       "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
-      "font-src 'self' data:", "img-src 'self' data: blob: qymedia: https:", "media-src 'self' qymedia: qystream: blob: https:",
+      "font-src 'self' qyfont://local", "img-src 'self' data: blob: qymedia: https:", "media-src 'self' qymedia: qystream: blob: https:",
       "connect-src 'self' https: qymedia: blob:", "frame-src 'none'", "object-src 'none'", "base-uri 'none'",
     ].join('; '));
     return new Response(file.body, { status: file.status, headers });
@@ -113,6 +117,8 @@ function createWindow() {
 }
 
 function installHandlers() {
+  localIPC.handle(channels.installedLyricFonts, event => installedFontAccess.list(event.sender));
+  registerLyricFonts({ipc:localIPC,dialog,main:()=>mainWindow,fonts:library.lyricFonts,windows:()=>BrowserWindow.getAllWindows()});
   require('./playlist-file-io.cjs').registerPlaylistFiles({ ipc: localIPC, dialog, window: () => mainWindow, library });
   const sleep = createSleepTimer({
     notify: event => {
@@ -177,8 +183,9 @@ function installHandlers() {
 app.whenReady().then(() => {
   library = openLibrary(path.join(app.getPath('userData'), 'library.sqlite'));
   protocol.handle('qyapp', serveApp);
+  protocol.handle('qyfont', library.lyricFonts.serve);
   protocol.handle('qymedia', (request) => serveMedia(request, library));
-  restrictAppPermissions(session.defaultSession, () => mainWindow?.webContents, appOrigin);
+  restrictAppPermissions(session.defaultSession, () => mainWindow?.webContents, appOrigin, installedFontAccess.allows);
   const providerSession = provider => session.fromPartition('persist:qymusic-provider-' + provider);
   const streams = createStreams(provider => (url, options) => providerSession(provider).fetch(url, options), {
     qq:(track,fetchPage) => resolveQQAudio(track,fetchPage,providerSession('qq').cookies),

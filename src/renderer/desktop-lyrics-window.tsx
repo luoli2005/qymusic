@@ -1,3 +1,4 @@
+import { useLyricPresentation } from './lyric-typography/presentation';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { DesktopLyricsFrame } from '../shared/desktop';
@@ -16,6 +17,7 @@ function DesktopLyrics() {
     return () => window.removeEventListener('keydown',escape);
   }, []);
   const frame = sample?.frame;
+  const typography = useLyricPresentation(frame?.typography);
   const readPosition = useCallback(() => {
     if (!sample) return 0;
     const elapsed = sample.frame.playing ? Math.min(0.12, (performance.now() - sample.received) / 1000) : 0;
@@ -23,8 +25,8 @@ function DesktopLyrics() {
   }, [sample]);
   const action = (value: 'close' | 'show' | 'toggle' | 'next' | 'settings') => window.lyricWindow?.action(value);
   return <main className={frame?.motion ? 'motion' : 'still'} style={{'--tint':frame?.accent} as CSSProperties}>
-    <section className="stage overlay-card" aria-label="桌面歌词" data-lyric-glow={frame?.lyricGlow}
-      style={{'--lyric-highlight': frame?.lyricHighlight ?? undefined} as CSSProperties}>
+    <section className="stage overlay-card" aria-label="桌面歌词" data-lyric-type {...typography.attributes} data-lyric-glow={frame?.lyricGlow}
+      style={{...typography.style, '--lyric-highlight': frame?.lyricHighlight ?? undefined} as CSSProperties}>
       <header>
         <span className="track" title={[frame?.title, frame?.artist].filter(Boolean).join(' · ')}><Icon name="wave" size={15}/><strong>{frame?.title || '拾频'}</strong><span>{frame?.artist}</span></span>
         {!clickThrough && <nav aria-label="桌面歌词控制">

@@ -23,6 +23,15 @@ contextBridge.exposeInMainWorld('desktop', {
     return () => ipcRenderer.removeListener(channels.desktopLyricsAction, listener);
   },
   pickStageBackground: () => ipcRenderer.invoke(channels.stagePickBackground),
+  pickLyricFont: () => ipcRenderer.invoke(channels.lyricFontPick),
+  listLyricFonts: () => ipcRenderer.invoke(channels.lyricFontsList),
+  listInstalledLyricFonts: () => navigator.userActivation.isActive ? ipcRenderer.invoke(channels.installedLyricFonts) :
+    Promise.reject(Error('请点击系统字体按钮。')),
+  onLyricFontAdded: callback => {
+    const listener = (_event,font) => callback(font);
+    ipcRenderer.on(channels.lyricFontAdded,listener);
+    return () => ipcRenderer.removeListener(channels.lyricFontAdded,listener);
+  },
   musicFolders: input => ipcRenderer.invoke(channels.musicFolders,input),
   pickAudioFiles: () => ipcRenderer.invoke(channels.musicPickFiles),
   readLocalReplayGain: (id) => ipcRenderer.invoke(channels.musicReplayGain, id),

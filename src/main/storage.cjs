@@ -1,6 +1,7 @@
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { createMusicFolders } = require('./music-folders.cjs');
+const { createLyricFonts } = require('./lyric-fonts.cjs');
 const { open, stat } = require('node:fs/promises');
 const { createGainCache, gainFileStamp } = require('./replay-gain.cjs');
 const { readReplayGainTags, readTrackTags } = require('./metadata.cjs');
@@ -50,6 +51,7 @@ function openLibrary(filename) {
   }
   return {
     folders,
+    lyricFonts:createLyricFonts(db),
     grant(filePath) {
       const parsed = path.parse(filePath);
       if (!path.isAbsolute(filePath) || !audioTypes.has(parsed.ext.slice(1).toLowerCase())) return null;
