@@ -1,0 +1,87 @@
+{
+ "format": "folia-playlist",
+ "version": 1,
+ "exportedAt": 1796541684662,
+ "playlist": {
+  "name": "Folia 交叉验证",
+  "createdAt": 10,
+  "entries": [
+   {
+    "source": "online",
+    "addedAt": 10,
+    "song": {
+     "id": 49301234,
+     "name": "QQ 原创样本",
+     "artists": [
+      {
+       "id": 0,
+       "name": "测试作者"
+      }
+     ],
+     "album": {
+      "id": 0,
+      "name": ""
+     },
+     "durationMs": 0,
+     "sourceRef": {
+      "kind": "online",
+      "providerId": "qq",
+      "mediaId": "qaSample01",
+      "providerData": {
+       "songId": 49301234,
+       "songMid": "qaSample01"
+      }
+     }
+    }
+   },
+   {
+    "source": "local",
+    "addedAt": 10,
+    "song": {
+     "name": "本地练习",
+     "artists": [
+      {
+       "id": 0,
+       "name": "原创"
+      }
+     ],
+     "album": {
+      "id": 0,
+      "name": "练习集"
+     },
+     "durationMs": 52000
+    },
+    "local": {
+     "path": "新库/练习录音.m4a",
+     "fileName": "练习录音.m4a",
+     "fileSize": 673997,
+     "durationMs": 52000
+    }
+   },
+   {
+    "source": "online",
+    "addedAt": 10,
+    "song": {
+     "id": "12345",
+     "name": "网易云原创样本",
+     "artists": [
+      {
+       "id": 0,
+       "name": "测试作者"
+      }
+     ],
+     "album": {
+      "id": 0,
+      "name": ""
+     },
+     "durationMs": 0,
+     "sourceRef": {
+      "kind": "online",
+      "providerId": "netease",
+      "mediaId": "12345"
+     }
+    }
+   }
+  ]
+ }
+}

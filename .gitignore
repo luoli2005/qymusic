@@ -1,0 +1,14 @@
+node_modules/
+dist/
+out/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.dmg
+*.p12
+*.mobileprovision

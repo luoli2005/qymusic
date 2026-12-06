@@ -1,0 +1,13 @@
+.music-folders { margin: 14px 0 22px; }
+.music-folders header, .folder-heading, .folder-actions, .folder-exclusion { display: flex; align-items: center; gap: 10px; }
+.music-folders header, .folder-heading { justify-content: space-between; }
+.music-folders h2 { margin: 0; font-size: 1.04em; }
+.music-folders > small, .music-folders > p, .folder-heading small, .folder-heading span, .folder-exclusion span { color: var(--muted); font-size: .82em; }
+.folder-source { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.folder-heading > div { min-width: 0; }
+.folder-heading strong, .folder-heading small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-heading span { flex: none; }
+.folder-actions { flex-wrap: wrap; margin-top: 7px; }
+.folder-actions button, .folder-exclusion button { padding: 4px 0; color: var(--accent); font-size: .82em; }
+.folder-exclusion { margin-top: 5px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.music-folders button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

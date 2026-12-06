@@ -1,0 +1,9 @@
+.lyric-font-picker { display: flex; align-items: end; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+.lyric-font-picker label { display: grid; gap: 4px; flex: 1 1 120px; min-width: 0; }
+.lyric-font-picker select { min-width: 0; max-width: 100%; width: 100%; text-overflow: ellipsis; }
+.lyric-font-picker button { flex: none; }
+.lyric-font-picker small { flex-basis: 100%; color: var(--muted, currentColor); }
+.lyric-system-fonts { display: grid; flex-basis: 100%; min-width: 0; gap: 6px; }
+.lyric-system-fonts input, .lyric-system-fonts select { width: 100%; min-width: 0; }
+.lyric-system-fonts select[size] { height: 7em; padding: 3px 6px; }
+.lyric-system-fonts > div { display: flex; gap: 8px; }

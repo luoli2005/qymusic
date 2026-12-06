@@ -1,0 +1,62 @@
+.shell .stage[data-view=lyric-motion] {
+  --stage-bg: #14191f; --stage-text: #fff3de; --stage-focus: #ffd199; --stage-muted: #c6beb1;
+  background: radial-gradient(ellipse at 70% 84%, #2f3336, transparent 59%), linear-gradient(145deg, #0d141c, #1a2029 70%, #302a2b);
+}
+.stage[data-view=lyric-motion]::before { content: none; }
+.lyshow {
+  isolation: isolate; min-height: 0; flex: 1; display: flex; flex-direction: column;
+  position: relative; margin: 10px clamp(12px, 3.2vw, 64px) 0; overflow: hidden;
+  border-block: 1px solid #f6e5ce24;
+}
+.lyshow-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
+.lyshow-tools { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: clamp(10px, 1.5vh, 22px) 3px 4px; }
+.lyshow-name { display: grid; gap: 2px; min-width: 0; }
+.lyshow-name strong { font-size: clamp(14px, 1.6vw, 22px); color: var(--stage-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lyshow-name small, .lyshow-source { font-size: 12px; color: var(--stage-muted); }
+.lyshow-choices { display: flex; flex-shrink: 0; gap: 2px; border-radius: 20px; padding: 3px; border: 1px solid #efe2c833; background: #171b20aa; }
+.lyshow-choices button { padding: 5px 12px; border-radius: 18px; color: #d1c5b4; font-size: 12px; }
+.lyshow-choices button[aria-pressed=true] { background: #efe0c9; color: #31281f; }
+.lyshow button:focus-visible { outline: 2px solid var(--stage-focus); outline-offset: 3px; }
+.lyshow-caption, .lyshow-dialogue {
+  min-height: 0; display: grid; gap: clamp(6px, 1.3vh, 15px); overflow-y: auto; overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.lyshow-caption { margin: auto 7% clamp(14px, 3.5vh, 56px); text-align: center; padding: 4px; }
+.lyshow-current, .lyshow-bubble.active {
+  font: 600 clamp(29px, 4.8vw, 78px)/1.1 Georgia, "Songti SC", serif;
+  letter-spacing: -.025em; color: var(--stage-text);
+}
+.lyshow .verse-text { white-space: pre-wrap; }
+.lyshow .word-ahead { color: #d0c7b9; }
+.lyshow .verse-translation { display: block; margin-top: .48em; font: 450 clamp(13px, 1.55vw, 23px)/1.5 system-ui, sans-serif; letter-spacing: .015em; }
+.lyshow-next { justify-self: center; font-size: clamp(14px, 1.55vw, 24px); color: var(--stage-muted); text-align: inherit; }
+.lyshow-next:disabled, .lyshow-bubble:disabled { opacity: 1; }
+.lyshow-next .verse-translation, .lyshow-bubble:not(.active) .verse-translation { font-size: .8em; }
+.lyshow-source { padding: 0 3px 7px; align-self: flex-start; }
+.lyshow[data-style=dial] .lyshow-caption { flex: 1; align-content: center; text-align: start; margin: 0 3% 0 51%; }
+.lyshow[data-style=dial] .lyshow-current { font-size: clamp(27px, 3.7vw, 63px); }
+.lyshow[data-style=dial] .lyshow-next { justify-self: start; }
+.lyshow-dialogue { width: min(80%, 940px); margin: auto; padding: 8px 4px; }
+.lyshow-bubble {
+  justify-self: start; max-width: 84%; padding: .47em .85em; text-align: start;
+  border: 1px solid #d4c9ba45; border-radius: 17px 17px 17px 3px;
+  font-size: clamp(15px, 1.6vw, 26px); color: #e0d5c6; background: #25292bc9;
+}
+.lyshow-bubble[data-side="1"] { justify-self: end; border-radius: 17px 17px 3px 17px; }
+.lyshow-bubble.active { background: #37332de8; border-color: #e8c39782; font-size: clamp(24px, 3vw, 52px); }
+.lyshow-bubble.upcoming { border-style: dashed; background: #171d24a8; }
+@media (prefers-reduced-motion: no-preference) {
+  .motion .lyshow-bubble.active { transform: translateY(calc((1 - var(--arrive, 1)) * 10px)); }
+}
+.lyshow-quiet { font-size: .7em; font-weight: 450; }
+@media (max-height: 660px) {
+  .lyshow-tools { padding-block: 5px; }
+  .lyshow-caption { margin-bottom: 10px; }
+  .lyshow-current { font-size: clamp(24px, 3.7vw, 42px); }
+  .lyshow-bubble { padding: .3em .65em; }
+  .lyshow-bubble.active { font-size: clamp(21px, 2.6vw, 36px); }
+}
+@media (forced-colors: active) {
+  .lyshow-canvas { visibility: hidden; }
+  .lyshow-choices button[aria-pressed=true], .lyshow-bubble.active { outline: 1px solid Highlight; }
+}

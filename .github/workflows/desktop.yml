@@ -1,0 +1,95 @@
+name: Desktop builds
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'release/v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS arm64
+            runner: macos-15
+            script: package:mac
+            artifact: qymusic-macos-arm64
+            path: out/make/**/*.dmg
+          - platform: Windows x64
+            runner: windows-2025
+            script: package:win
+            artifact: qymusic-windows-x64
+            path: out/make/**/*.exe
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm run ${{ matrix.script }}
+      - name: Play the bundled music in the packaged desktop app
+        run: node scripts/smoke-packaged.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.path }}
+          if-no-files-found: error
+
+  release:
+    name: Publish verified installers
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: qymusic-*
+          path: installers
+      - name: Publish the exact Mac and Windows build tested above
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          [[ "$GITHUB_REF_NAME" == "release/$tag" ]]
+          mapfile -d '' mac < <(find installers/qymusic-macos-arm64 -type f -name '*.dmg' -print0)
+          mapfile -d '' win < <(find installers/qymusic-windows-x64 -type f -iname '*.exe' -print0)
+          [[ ${#mac[@]} -eq 1 && ${#win[@]} -eq 1 ]]
+          mkdir assets
+          cp "${mac[0]}" "assets/Shipin-$version-mac-arm64.dmg"
+          cp "${win[0]}" "assets/Shipin-$version-windows-x64.exe"
+          (cd assets && sha256sum *.dmg *.exe > SHA256SUMS.txt)
+          if gh release view "$tag" --json isDraft > "$RUNNER_TEMP/release.json"; then
+            if [[ $(jq -r .isDraft "$RUNNER_TEMP/release.json") == false ]]; then
+              [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha) == "$GITHUB_SHA" ]]
+              exit 0
+            fi
+            [[ $(gh release view "$tag" --json targetCommitish --jq .targetCommitish) == "$GITHUB_SHA" ]]
+          else
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "拾频 $version" --notes-file docs/版本说明.md
+          fi
+          gh release upload "$tag" assets/* --clobber
+          gh release edit "$tag" --draft=false

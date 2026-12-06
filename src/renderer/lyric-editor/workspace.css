@@ -1,0 +1,39 @@
+.modal:has(.lyric-editor) { width: min(880px, calc(100vw - 40px)); }
+.lyric-editor { display: grid; gap: 12px; }
+.lyric-editor :is(button:not(.primary), input, textarea) { border: 1px solid var(--line-strong); border-radius: 6px; padding: 5px 8px; background: var(--raised); color: var(--text); }
+.lyric-editor button:not(.primary):hover:not(:disabled) { border-color: var(--accent); }
+.lyric-editor button:disabled { opacity: .45; }
+.lyric-editor small, .lyric-editor label, .lyric-editor time { color: var(--muted); }
+.lyedit-song, .lyedit-toolbar, .lyedit-actions, .lyedit-transport, .lyedit-word-actions, .lyedit-discard { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.lyedit-song strong { font-size: 1.15em; }
+.lyedit-song small { margin-left: auto; }
+.lyedit-grid { display: grid; grid-template-columns: minmax(150px,.72fr) minmax(320px,1.55fr); border-block: 1px solid var(--line); }
+.lyedit-list { min-width: 0; border-right: 1px solid var(--line); padding: 10px 12px 10px 0; }
+.lyedit-list-head, .lyedit-time { display: flex; align-items: center; gap: 6px; }
+.lyedit-list-head { justify-content: space-between; }
+.lyedit-rows { margin-top: 8px; max-height: min(42vh,370px); overflow: auto; }
+.lyedit-rows button { display: flex; align-items: center; gap: 8px; width: 100%; }
+.lyedit-rows button:not(.primary) { background: transparent; border-color: transparent; text-align: left; }
+.lyedit-rows button[aria-current=true] { color: var(--accent); background: var(--raised); }
+.lyedit-rows span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lyedit-rows time, .lyedit-transport time { font-variant-numeric: tabular-nums; }
+.lyedit-detail { padding: 10px 0 10px 14px; display: grid; align-content: start; gap: 8px; min-width: 0; max-height: min(48vh,440px); overflow: auto; }
+.lyedit-detail label { display: grid; gap: 4px; }
+.lyedit-detail textarea { resize: vertical; min-height: 32px; }
+.lyedit-time label { display: flex; align-items: center; gap: 5px; }
+.modal .lyedit-time input[type=number], .modal .lyedit-preview input[type=number] { width: 84px; margin: 0; }
+.modal .lyedit-word input, .modal .lyedit-detail textarea { margin-top: 0; padding: 5px 7px; }
+.lyedit-split { display: grid; gap: 4px; }
+.lyedit-split button { justify-self: start; }
+.lyedit-word, .lyedit-word-head { display: grid; grid-template-columns: minmax(40px,.65fr) repeat(2,minmax(95px,1fr)); gap: 6px; margin-top: 4px; }
+.lyedit-word-head { font-size: .8em; color: var(--muted); }
+.lyedit-word > div { display: flex; gap: 4px; }
+.lyedit-word input { width: 100%; min-width: 0; }
+.lyedit-word button { flex-shrink: 0; }
+.lyedit-actions .primary { margin-left: auto; }
+.lyedit-preview { padding: 10px; background: var(--raised); border-radius: 8px; }
+.lyedit-preview > div { margin-top: 8px; font-size: 1.2em; }
+.lyedit-preview small { display: block; margin-top: 4px; }
+.lyedit-preview .word-ahead { color: var(--muted); }
+.lyedit-preview .word-fill { color: transparent; background: linear-gradient(to right, var(--accent) var(--word-fill), var(--muted) var(--word-fill)); background-clip: text; }
+.lyedit-discard { color: var(--accent); }

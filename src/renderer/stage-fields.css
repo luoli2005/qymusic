@@ -1,0 +1,75 @@
+.shell .stage:is([data-view=galaxy], [data-view=ripple], [data-view=orbit]) {
+  --stage-text: #f9f4ee;
+  --stage-muted: #c9c6d7;
+  --stage-focus: #ffe4ae;
+  --stage-bg: #10101e;
+  background: var(--stage-bg);
+}
+.shell .stage[data-view=ripple] { --stage-focus: #dcf1d7; --stage-bg: #0a2026; --stage-muted: #bed3d4; }
+.stage:is([data-view=galaxy],[data-view=ripple], [data-view=orbit])::before { content: none; }
+.stage:is([data-view=galaxy],[data-view=ripple], [data-view=orbit]) :is(.stage-top,.stage-player,.lyric-timing) { z-index: 2; position: relative; }
+.stage:is([data-view=galaxy],[data-view=ripple], [data-view=orbit]) .stage-top { background: linear-gradient(#080d1c9e, transparent); }
+.stage:is([data-view=galaxy],[data-view=ripple], [data-view=orbit]) .stage-modes { z-index: 3; background: #0c1522bc; }
+.stage:is([data-view=galaxy],[data-view=ripple], [data-view=orbit]) .visual-stage-caption { text-shadow: 0 2px 8px #020b12; }
+.field-space { flex: 1; min-height: 0; }
+.field-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.field-space::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(0deg, #060b14bb, transparent 31%, transparent 75%, #070d1769);
+}
+.field-hud {
+  position: relative;
+  z-index: 2;
+  margin: clamp(12px, 3vh, 34px) clamp(22px, 5.2vw, 95px) 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 20px;
+  pointer-events: none;
+}
+.field-track { max-width: min(58%, 620px); color: var(--stage-text); text-shadow: 0 2px 8px #020b1b; }
+.field-track small { display: block; color: var(--stage-muted); font-size: 11px; }
+.field-track h2, .field-track p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.field-track h2 { font-size: clamp(22px, 3.3vw, 44px); line-height: 1.16; font-weight: 510; margin: 5px 0; }
+.field-track p { margin: 0; font-size: 13px; color: var(--stage-muted); }
+.field-tools { position: relative; display: flex; flex-wrap: wrap; justify-content: end; align-items: center; column-gap: 14px; row-gap: 4px; pointer-events: auto; }
+.field-status { font-size: 11px; color: var(--stage-muted); display: inline-flex; align-items: center; gap: 6px; }
+.field-status i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.field-status[data-live=true] { color: #bbf0db; }
+.field-settings-button {
+  font-size: 12px; color: var(--stage-text); display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 10px; border-radius: 16px; border: 1px solid #dce8ea42; background: #101925a8;
+}
+.field-settings-button[aria-expanded=true] { border-color: #dce8eaa8; }
+.field-settings {
+  position: absolute; right: 0; top: calc(100% + 7px); z-index: 3; width: 184px;
+  border: 1px solid #dce8ea39; border-radius: 9px; padding: 11px 13px;
+  background: #121c2bf2; box-shadow: 0 8px 24px #02040a55; backdrop-filter: blur(10px);
+}
+.field-settings label { display: block; font-size: 12px; color: var(--stage-text); }
+.field-settings label + label { margin-top: 9px; }
+.field-settings label > span { display: flex; justify-content: space-between; }
+.field-settings output { color: var(--stage-muted); font-variant-numeric: tabular-nums; }
+.field-settings input { display: block; width: 100%; margin: 5px 0 0; accent-color: var(--stage-focus); }
+.field-disc {
+  position: absolute; z-index: 1; pointer-events: none; left: 50%; top: 48.5%; transform: translate(-50%, -50%);
+  width: min(28vw, 32vh); aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+  border: 2px solid #edf3d9b0; background: hsl(var(--water-hue) 34% 20%);
+  box-shadow: 0 0 0 3px #112d34, 0 0 0 4px #cbecc088, 0 10px 36px #0311169c;
+}
+.field-disc .cover { width: 100%; height: 100%; border-radius: 0; }
+.field-disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 4px #e5ebde24, inset 0 -6px 13px #132b396b; }
+@media (max-height: 640px) {
+  .field-hud { margin-top: 6px; }
+  .field-track h2 { font-size: 24px; }
+}
+@media (max-width: 620px) {
+  .stage-modes { max-width: 98%; }
+  .stage-modes button { padding-inline: 7px; font-size: 11px; }
+  .stage-modes button .icon { display: none; }
+  .field-hud { margin-inline: 15px; }
+}

@@ -1,0 +1,27 @@
+.shell .stage[data-view=orbit] { --stage-bg: #0a131e; --stage-focus: #b9e4db; --stage-muted: #c2cdd9; }
+.orbit-surface[data-camera=free] { pointer-events: auto; touch-action: none; cursor: grab; outline: none; }
+.orbit-surface[data-camera=free]:active { cursor: grabbing; }
+.orbit-surface:focus-visible { box-shadow: inset 0 0 0 2px #90d4cf88; }
+.orbit-controls { pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.orbit-choice { padding: 3px; border-radius: 20px; border: 1px solid #b9d5df38; background: #111e2bd9; display: flex; align-items: center; }
+.orbit-choice > span { color: #a8b8c9; margin: 0 6px 0 9px; font-size: 11px; }
+.orbit-choice button { padding: 4px 10px; border-radius: 16px; color: #c9d7e1; font-size: 12px; }
+.orbit-choice button[aria-pressed=true] { background: #c7e4dd; color: #102324; }
+.orbit-choice button:focus-visible, .orbit-help button:focus-visible { outline: 2px solid var(--stage-focus); }
+.cinema-controls { display: grid; justify-items: end; gap: 5px; }
+.cinema-controls > button { display: flex; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid #b9d5df38; border-radius: 16px; background: #111e2bd9; color: #c9d7e1; font-size: 12px; }
+.cinema-indicator { width: 7px; height: 7px; border: 1px solid #a8b8c9; border-radius: 50%; }
+.cinema-controls > button[aria-pressed=true] .cinema-indicator { background: #94daca; border-color: #94daca; }
+.cinema-controls :focus-visible { outline: 2px solid var(--stage-focus); }
+.cinema-tuning { width: 145px; border-radius: 8px; background: #111e2be6; padding: 7px 10px; color: #d6e0e8; font-size: 12px; }
+.cinema-tuning label { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.cinema-tuning output { font-variant-numeric: tabular-nums; color: #c7ded8; }
+.cinema-tuning input { width: 100%; grid-column: span 2; margin: 5px 0; accent-color: #9bdbce; }
+.cinema-tuning small { display: block; color: #b3c4d1; font-size: 11px; }
+.orbit-help { color: #d6e0e8; font-size: 12px; padding: 8px 10px; border-radius: 8px; background: #0b1625b8; max-width: 170px; }
+.orbit-help small { display: block; margin: 3px 0 5px; color: #a6b8c6; font-size: 11px; }
+.orbit-help > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.orbit-help output { font: 10px ui-monospace, monospace; color: #c7ded8; }
+.orbit-help button { padding: 2px 5px; border-radius: 3px; border: 1px solid #b9d5df4d; font-size: 11px; }
+@media (max-height: 580px) { .orbit-help small { display: none; } }
+@media (max-width: 820px) { .stage-modes button { padding-inline: 8px; } }

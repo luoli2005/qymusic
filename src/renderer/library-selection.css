@@ -1,0 +1,28 @@
+.trackrow .track-check {
+  justify-self: center;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.trackrow.is-selected {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.library-selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin: 0 0 9px;
+}
+.library-selection strong { font-size: .85em; margin-right: auto; }
+.library-selection button:disabled { opacity: .42; }
+.playlist-destinations { max-height: 40vh; overflow-y: auto; }
+.playlist-destinations span { min-width: 0; overflow-wrap: anywhere; }
+.playlist-destinations small { display: block; color: var(--muted); font-size: .82em; }
+.search-source-filter { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 10px; color: var(--muted); font-size: .84em; }
+.search-source-filter select { color: var(--text); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; padding: 4px; }
